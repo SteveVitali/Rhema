@@ -1,0 +1,43 @@
+{
+  "base": "https://rhema.tools",
+  "ts": "2026-11-28T18:40:29.469Z",
+  "legs": {
+    "create": {
+      "status": 302,
+      "location": "/p/untitled?created=scratch"
+    },
+    "pageMounted": true,
+    "menuOpened": true,
+    "initialRows": [
+      "Heading 2",
+      "Heading 3",
+      "Quote",
+      "Code block",
+      "Bulleted list",
+      "Numbered list",
+      "Task list",
+      "Divider",
+      "Figure",
+      "Table",
+      "Math block"
+    ],
+    "filteredRows": [
+      "h2",
+      "h3",
+      "tasks",
+      "divider"
+    ],
+    "activeAfterArrow": "h3",
+    "menuClosedAfterEnter": true,
+    "docAfterEnter": {
+      "hasH3": true,
+      "noSlash": true
+    },
+    "menuClosedAfterEscape": true,
+    "textKeptAfterEscape": true
+  },
+  "signinVia": "mailbox",
+  "email": "test+jr7ux6slash@rhema.tools",
+  "projectSlug": "untitled",
+  "verdict": "PASS"
+}

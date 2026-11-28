@@ -1,0 +1,543 @@
+{
+ "base": "https://rhema.tools",
+ "ts": "2026-11-28T18:41:27.054Z",
+ "legs": {
+  "create": {
+   "status": 302,
+   "location": "/p/untitled-3?created=scratch"
+  },
+  "mounted": true,
+  "turnPost": {
+   "status": 200,
+   "body": {
+    "ok": true,
+    "redirect": "/p/untitled-3#chat",
+    "data": {
+     "runId": "01M8HQCZFVJZ2YTGQTNSAW51N8",
+     "state": "queued",
+     "deduped": false,
+     "planCard": {
+      "kind": "plan_card",
+      "threadId": "01M8HQCYPZM0XK6SV1G840MTGS",
+      "summary": "Reply with a short paragraph about rivers \u2014 a few sentences is plenty.",
+      "steps": [
+       "Read this thread's brief, pins, and your message",
+       "Answer under the consented budgets (searches/fetches ride the metered path)",
+       "Land any sources as chat source notes \u2014 never drafts"
+      ],
+      "budget": {
+       "credits": 40,
+       "searches": 5,
+       "fetches": 10
+      },
+      "modelTier": "base",
+      "actions": [
+       "run_research",
+       "first_step",
+       "edit",
+       "cancel"
+      ],
+      "researchSheetHref": "/p/untitled-3/sheet?workflow=research_burst&threadId=01M8HQCYPZM0XK6SV1G840MTGS&sources=5"
+     }
+    }
+   }
+  },
+  "probeSummary": {
+   "frames": 68,
+   "eventTypes": [
+    "run.state_changed",
+    "chat.plan_card",
+    "step.started",
+    "chat.token",
+    "usage.tick",
+    "step.finished",
+    "cost.final"
+   ],
+   "tokenCount": 57,
+   "tokenSeqs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56
+   ],
+   "monotonic": true,
+   "contiguous": true,
+   "terminalSeq": 72,
+   "allBeforeTerminal": true,
+   "completionEvent": "run.state_changed",
+   "terminalEvent": "run.state_changed\u2192completed"
+  }
+ },
+ "signinVia": "mailbox",
+ "email": "test+jrn-a@rhema.tools",
+ "projectSlug": "untitled-3",
+ "runId": "01M8HQCZFVJZ2YTGQTNSAW51N8",
+ "probe": {
+  "attachAt": "2026-11-28T18:41:37.906Z",
+  "frames": [
+   {
+    "at": "2026-11-28T18:41:38.128Z",
+    "id": "1",
+    "event": "run.state_changed",
+    "data": "{\"seq\":1,\"type\":\"run.state_changed\",\"payload\":{\"to\":\"queued\",\"from\":\"created\"},\"density\":\"summary\",\"at\":\"2026-11-28T18:41:37.822Z\"}"
+   },
+   {
+    "at": "2026-11-28T18:41:38.128Z",
+    "id": "2",
+    "event": "chat.plan_card",
+    "data": "{\"seq\":2,\"type\":\"chat.plan_card\",\"payload\":{\"fetches\":10,\"searches\":5,\"threadId\":\"01M8HQCYPZM0XK6SV1G840MTGS\",\"modelTier\":\"base\",\"capCredits\":40},\"density\":\"normal\",\"at\":\"2026-11-28T18:41:37.849Z\"}"
+   },
+   {
+    "at": "2026-11-28T18:41:38.128Z",
+    "id": "3",
+    "event": "run.state_changed",
+    "data": "{\"seq\":3,\"type\":\"run.state_changed\",\"payload\":{\"to\":\"provisioning\",\"from\":\"queued\"},\"density\":\"summary\",\"at\":\"2026-11-28T18:41:38.037Z\"}"
+   },
+   {
+    "at": "2026-11-28T18:41:48.942Z",
+    "id": "4",
+    "event": "run.state_changed",
+    "data": "{\"seq\":4,\"type\":\"run.state_changed\",\"payload\":{\"to\":\"running\",\"from\":\"provisioning\"},\"density\":\"summary\",\"at\":\"2026-11-28T18:41:48.886Z\"}"
+   },
+   {
+    "at": "2026-11-28T18:41:49.124Z",
+    "id": "5",
+    "event": "step.started",
+    "data": "{\"seq\":5,\"type\":\"step.started\",\"payload\":{\"of\":1,\"phase\":\"answer\",\"ordinal\":0},\"density\":\"summary\",\"at\":\"2026-11-28T18:41:49.064Z\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "11",
+    "event": "chat.token",
+    "data": "{\"seq\":11,\"type\":\"chat.token\",\"payload\":{\"seq\":0,\"text\":\"Rivers are fl\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "12",
+    "event": "chat.token",
+    "data": "{\"seq\":12,\"type\":\"chat.token\",\"payload\":{\"seq\":1,\"text\":\"owing b\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "13",
+    "event": "chat.token",
+    "data": "{\"seq\":13,\"type\":\"chat.token\",\"payload\":{\"seq\":2,\"text\":\"odies of f\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "14",
+    "event": "chat.token",
+    "data": "{\"seq\":14,\"type\":\"chat.token\",\"payload\":{\"seq\":3,\"text\":\"resh water that begin at\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "15",
+    "event": "chat.token",
+    "data": "{\"seq\":15,\"type\":\"chat.token\",\"payload\":{\"seq\":4,\"text\":\" a\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "16",
+    "event": "chat.token",
+    "data": "{\"seq\":16,\"type\":\"chat.token\",\"payload\":{\"seq\":5,\"text\":\" source \u2014 often\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "17",
+    "event": "chat.token",
+    "data": "{\"seq\":17,\"type\":\"chat.token\",\"payload\":{\"seq\":6,\"text\":\" a spring, mel\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "18",
+    "event": "chat.token",
+    "data": "{\"seq\":18,\"type\":\"chat.token\",\"payload\":{\"seq\":7,\"text\":\"ting gl\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "19",
+    "event": "chat.token",
+    "data": "{\"seq\":19,\"type\":\"chat.token\",\"payload\":{\"seq\":8,\"text\":\"acier, or m\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "20",
+    "event": "chat.token",
+    "data": "{\"seq\":20,\"type\":\"chat.token\",\"payload\":{\"seq\":9,\"text\":\"ountain snowpack \u2014 and\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "21",
+    "event": "chat.token",
+    "data": "{\"seq\":21,\"type\":\"chat.token\",\"payload\":{\"seq\":10,\"text\":\" trav\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "22",
+    "event": "chat.token",
+    "data": "{\"seq\":22,\"type\":\"chat.token\",\"payload\":{\"seq\":11,\"text\":\"el downhill through chann\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "23",
+    "event": "chat.token",
+    "data": "{\"seq\":23,\"type\":\"chat.token\",\"payload\":{\"seq\":12,\"text\":\"els sh\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "24",
+    "event": "chat.token",
+    "data": "{\"seq\":24,\"type\":\"chat.token\",\"payload\":{\"seq\":13,\"text\":\"aped by g\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "25",
+    "event": "chat.token",
+    "data": "{\"seq\":25,\"type\":\"chat.token\",\"payload\":{\"seq\":14,\"text\":\"ravity and erosion, e\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "26",
+    "event": "chat.token",
+    "data": "{\"seq\":26,\"type\":\"chat.token\",\"payload\":{\"seq\":15,\"text\":\"ventually em\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "27",
+    "event": "chat.token",
+    "data": "{\"seq\":27,\"type\":\"chat.token\",\"payload\":{\"seq\":16,\"text\":\"ptying into a lake, s\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "28",
+    "event": "chat.token",
+    "data": "{\"seq\":28,\"type\":\"chat.token\",\"payload\":{\"seq\":17,\"text\":\"ea, or \",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "29",
+    "event": "chat.token",
+    "data": "{\"seq\":29,\"type\":\"chat.token\",\"payload\":{\"seq\":18,\"text\":\"ocean. Along the way they\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "30",
+    "event": "chat.token",
+    "data": "{\"seq\":30,\"type\":\"chat.token\",\"payload\":{\"seq\":19,\"text\":\" car\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "31",
+    "event": "chat.token",
+    "data": "{\"seq\":31,\"type\":\"chat.token\",\"payload\":{\"seq\":20,\"text\":\"ve val\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "32",
+    "event": "chat.token",
+    "data": "{\"seq\":32,\"type\":\"chat.token\",\"payload\":{\"seq\":21,\"text\":\"leys, de\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "33",
+    "event": "chat.token",
+    "data": "{\"seq\":33,\"type\":\"chat.token\",\"payload\":{\"seq\":22,\"text\":\"posit sediment, and create\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "34",
+    "event": "chat.token",
+    "data": "{\"seq\":34,\"type\":\"chat.token\",\"payload\":{\"seq\":23,\"text\":\" flo\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "35",
+    "event": "chat.token",
+    "data": "{\"seq\":35,\"type\":\"chat.token\",\"payload\":{\"seq\":24,\"text\":\"odplains and\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "36",
+    "event": "chat.token",
+    "data": "{\"seq\":36,\"type\":\"chat.token\",\"payload\":{\"seq\":25,\"text\":\" de\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "37",
+    "event": "chat.token",
+    "data": "{\"seq\":37,\"type\":\"chat.token\",\"payload\":{\"seq\":26,\"text\":\"ltas that support\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "38",
+    "event": "chat.token",
+    "data": "{\"seq\":38,\"type\":\"chat.token\",\"payload\":{\"seq\":27,\"text\":\" r\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "39",
+    "event": "chat.token",
+    "data": "{\"seq\":39,\"type\":\"chat.token\",\"payload\":{\"seq\":28,\"text\":\"ich, bi\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "40",
+    "event": "chat.token",
+    "data": "{\"seq\":40,\"type\":\"chat.token\",\"payload\":{\"seq\":29,\"text\":\"odiverse ecosyst\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "41",
+    "event": "chat.token",
+    "data": "{\"seq\":41,\"type\":\"chat.token\",\"payload\":{\"seq\":30,\"text\":\"ems. Rivers have also\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "42",
+    "event": "chat.token",
+    "data": "{\"seq\":42,\"type\":\"chat.token\",\"payload\":{\"seq\":31,\"text\":\" been central to human civilization,\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "43",
+    "event": "chat.token",
+    "data": "{\"seq\":43,\"type\":\"chat.token\",\"payload\":{\"seq\":32,\"text\":\" providing water for dr\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "44",
+    "event": "chat.token",
+    "data": "{\"seq\":44,\"type\":\"chat.token\",\"payload\":{\"seq\":33,\"text\":\"inking and\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "45",
+    "event": "chat.token",
+    "data": "{\"seq\":45,\"type\":\"chat.token\",\"payload\":{\"seq\":34,\"text\":\" agriculture, rout\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "46",
+    "event": "chat.token",
+    "data": "{\"seq\":46,\"type\":\"chat.token\",\"payload\":{\"seq\":35,\"text\":\"es for trade and transport\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "47",
+    "event": "chat.token",
+    "data": "{\"seq\":47,\"type\":\"chat.token\",\"payload\":{\"seq\":36,\"text\":\"ation, and power\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "48",
+    "event": "chat.token",
+    "data": "{\"seq\":48,\"type\":\"chat.token\",\"payload\":{\"seq\":37,\"text\":\" for m\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "49",
+    "event": "chat.token",
+    "data": "{\"seq\":49,\"type\":\"chat.token\",\"payload\":{\"seq\":38,\"text\":\"ills and h\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "50",
+    "event": "chat.token",
+    "data": "{\"seq\":50,\"type\":\"chat.token\",\"payload\":{\"seq\":39,\"text\":\"ydroelectric dams.\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "51",
+    "event": "chat.token",
+    "data": "{\"seq\":51,\"type\":\"chat.token\",\"payload\":{\"seq\":40,\"text\":\" Their health\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "52",
+    "event": "chat.token",
+    "data": "{\"seq\":52,\"type\":\"chat.token\",\"payload\":{\"seq\":41,\"text\":\" re\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "53",
+    "event": "chat.token",
+    "data": "{\"seq\":53,\"type\":\"chat.token\",\"payload\":{\"seq\":42,\"text\":\"flects the\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "54",
+    "event": "chat.token",
+    "data": "{\"seq\":54,\"type\":\"chat.token\",\"payload\":{\"seq\":43,\"text\":\" health of the\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "55",
+    "event": "chat.token",
+    "data": "{\"seq\":55,\"type\":\"chat.token\",\"payload\":{\"seq\":44,\"text\":\" surrounding wat\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "56",
+    "event": "chat.token",
+    "data": "{\"seq\":56,\"type\":\"chat.token\",\"payload\":{\"seq\":45,\"text\":\"ershed, since\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "57",
+    "event": "chat.token",
+    "data": "{\"seq\":57,\"type\":\"chat.token\",\"payload\":{\"seq\":46,\"text\":\" ever\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "58",
+    "event": "chat.token",
+    "data": "{\"seq\":58,\"type\":\"chat.token\",\"payload\":{\"seq\":47,\"text\":\"ything from\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "59",
+    "event": "chat.token",
+    "data": "{\"seq\":59,\"type\":\"chat.token\",\"payload\":{\"seq\":48,\"text\":\" r\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "60",
+    "event": "chat.token",
+    "data": "{\"seq\":60,\"type\":\"chat.token\",\"payload\":{\"seq\":49,\"text\":\"ainfall pat\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "61",
+    "event": "chat.token",
+    "data": "{\"seq\":61,\"type\":\"chat.token\",\"payload\":{\"seq\":50,\"text\":\"terns to land\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "62",
+    "event": "chat.token",
+    "data": "{\"seq\":62,\"type\":\"chat.token\",\"payload\":{\"seq\":51,\"text\":\" use up\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "63",
+    "event": "chat.token",
+    "data": "{\"seq\":63,\"type\":\"chat.token\",\"payload\":{\"seq\":52,\"text\":\"stream sh\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "64",
+    "event": "chat.token",
+    "data": "{\"seq\":64,\"type\":\"chat.token\",\"payload\":{\"seq\":53,\"text\":\"apes how\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "65",
+    "event": "chat.token",
+    "data": "{\"seq\":65,\"type\":\"chat.token\",\"payload\":{\"seq\":54,\"text\":\" much water flows and how cl\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "66",
+    "event": "chat.token",
+    "data": "{\"seq\":66,\"type\":\"chat.token\",\"payload\":{\"seq\":55,\"text\":\"ean it st\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:08.802Z",
+    "id": "67",
+    "event": "chat.token",
+    "data": "{\"seq\":67,\"type\":\"chat.token\",\"payload\":{\"seq\":56,\"text\":\"ays.\",\"turnId\":\"01M8HQCZBREC6M1WT93HMVQ643\"},\"density\":\"verbose\",\"at\":\"2026-11-28T18:42:08.523Z\",\"agentLabel\":\"assistant\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:09.041Z",
+    "id": "68",
+    "event": "usage.tick",
+    "data": "{\"seq\":68,\"type\":\"usage.tick\",\"payload\":{\"capCredits\":40,\"spentCredits\":10},\"density\":\"summary\",\"at\":\"2026-11-28T18:42:08.967Z\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:09.083Z",
+    "id": "69",
+    "event": "usage.tick",
+    "data": "{\"seq\":69,\"type\":\"usage.tick\",\"payload\":{\"capCredits\":40,\"provisional\":true,\"spentCredits\":11},\"density\":\"summary\",\"at\":\"2026-11-28T18:42:09.004Z\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:09.197Z",
+    "id": "70",
+    "event": "step.finished",
+    "data": "{\"seq\":70,\"type\":\"step.finished\",\"payload\":{\"of\":1,\"phase\":\"answer\",\"credits\":10,\"ordinal\":0,\"durationMs\":20004},\"density\":\"summary\",\"at\":\"2026-11-28T18:42:09.068Z\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:09.197Z",
+    "id": "71",
+    "event": "run.state_changed",
+    "data": "{\"seq\":71,\"type\":\"run.state_changed\",\"payload\":{\"to\":\"finalizing\",\"from\":\"running\"},\"density\":\"summary\",\"at\":\"2026-11-28T18:42:09.109Z\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:09.279Z",
+    "id": "72",
+    "event": "run.state_changed",
+    "data": "{\"seq\":72,\"type\":\"run.state_changed\",\"payload\":{\"to\":\"completed\",\"from\":\"finalizing\"},\"density\":\"summary\",\"at\":\"2026-11-28T18:42:09.171Z\"}"
+   },
+   {
+    "at": "2026-11-28T18:42:09.279Z",
+    "id": "73",
+    "event": "cost.final",
+    "data": "{\"seq\":73,\"type\":\"cost.final\",\"payload\":{\"capCredits\":40,\"spentCredits\":11},\"density\":\"summary\",\"at\":\"2026-11-28T18:42:09.211Z\"}"
+   }
+  ]
+ },
+ "verdict": "PASS",
+ "verdictNote": "verdict recomputed: the probe-picked first run.state_changed (id 1, to:queued) as terminal \u2014 a script arithmetic bug, not evidence. With the real terminal frame (id 72, to:completed; cost.final id 73) all 57 chat.token frames (eventSeq <=67) precede it. walk.mjs fixed in-place for the re-walk batch."
+}

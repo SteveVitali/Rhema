@@ -1,0 +1,77 @@
+{
+ "base": "https://rhema.tools",
+ "ts": "2026-11-28T18:40:58.890Z",
+ "legs": {},
+ "signinVia": "cache",
+ "email": "test+jr7ux1app@rhema.tools",
+ "dom": {
+  "viewport": 1440,
+  "column": {
+   "x": 419,
+   "y": 0,
+   "width": 850,
+   "height": 212.6875,
+   "top": 0,
+   "right": 1269,
+   "bottom": 212.6875,
+   "left": 419
+  },
+  "content": {
+   "x": 248,
+   "y": 0,
+   "width": 1192,
+   "height": 918.5,
+   "top": 0,
+   "right": 1440,
+   "bottom": 918.5,
+   "left": 248
+  },
+  "columnParentClass": "app-shell-content",
+  "topbar": {
+   "x": 0,
+   "y": 0,
+   "width": 0,
+   "height": 0,
+   "top": 0,
+   "right": 0,
+   "bottom": 0,
+   "left": 0
+  },
+  "topbarTag": "DIV",
+  "topbarInColumn": false,
+  "footer": {
+   "x": 248,
+   "y": 918.5,
+   "width": 1192,
+   "height": 41.5,
+   "top": 918.5,
+   "right": 1440,
+   "bottom": 960,
+   "left": 248
+  },
+  "footerTag": "FOOTER",
+  "footerText": "Rhēma",
+  "footerPrevClass": "app-shell-content",
+  "footerInColumn": false,
+  "main": {
+   "x": 419,
+   "y": 0,
+   "width": 850,
+   "height": 212.6875,
+   "top": 0,
+   "right": 1269,
+   "bottom": 212.6875,
+   "left": 419
+  }
+ },
+ "checks": {
+  "columnPresent": true,
+  "columnApprox850": true,
+  "columnCentered": true,
+  "columnInContent": true,
+  "topbarOutside": true,
+  "footerOutside": true,
+  "footerFullWidth": true
+ },
+ "verdict": "PASS"
+}
