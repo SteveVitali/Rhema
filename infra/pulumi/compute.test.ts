@@ -136,7 +136,10 @@ describe("R6INF.2 — the proxy ILB frontend (ADR-122; REQ-DEP-3; GD-REMAINING.R
     const mig = SRC.slice(SRC.indexOf('new gcp.compute.RegionInstanceGroupManager(name("proxy-mig")'));
     expect(mig).toContain('type: "PROACTIVE"');
     expect(mig).toContain('minimalAction: "REPLACE"');
-    expect(mig).toContain("maxSurgeFixed: 1");
+    // Regional MIGs floor fixed maxSurge at the zone count (0 or >= zones) — a 1-instance
+    // value 400s on update (observed 2026-11-28 on the prod roll, F-R6FIX.56-1). This MIG
+    // spans 3 zones -> 3.
+    expect(mig).toContain("maxSurgeFixed: 3");
     expect(mig).toContain("maxUnavailableFixed: 0");
     expect(mig).toContain('replacementMethod: "SUBSTITUTE"');
   });
