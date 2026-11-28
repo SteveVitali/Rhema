@@ -462,8 +462,8 @@ Dispatched **out of order** (`GD-ORDER.R7`): `200_R6WATCH.1` (clock-bound ≥ 20
 | 249 | `249_R7GUARD.1__recurrence-guards.md` | R7b | no-raw-controls global + occlusion check in CI (REQ-GUARD-1/4, REQ-PANE-4) | — |
 | 249a | `249a_R7PUB.1__landing-pricing-refresh.md` | R7b | signed-in pricing + landing refresh code + recording slot (recording captured in 250's preview) (REQ-PUB-1/2) | — |
 | 250 | `250_R7DEP.2__r7b-deploy.md` | R7b deploy | the ONE R7b preview (walk D*+U*; H16; recording) → golden classification (≤1 rerun) → prod deploy → CDN invalidation → Stage B → U6 paid run (< $10) → provenance → teardown (REQ-DACC-7, REQ-DOPS-6, REQ-SPEED-5) | pre-auth (GD-DEPLOY.R7, GD-UX-PAIDLEG.R7, GD-GOLDEN.R7, GD-PREVIEW.R7) |
-| 250a | `250a_R7FIX.1__defect-boundary-fixes.md` | R7b | **run-time insert** — owner fixes for 250's Part-A defect boundary (F-R7DEP.2-1…5 + U3.stopgap re-disposition; the T1 re-walk proves them deployed) | — |
-| 250b | `250b_R7FIX.2__defect-round-2.md` | R7b | **run-time insert** — defect boundary round 2 (F-1/F-3 residuals, F-5 evolved, F-6 U4 regression, F-7 hero-capture recipe; the T1b re-walk proves them deployed) | — |
+| 250a | `250a_R7FIX.10__defect-boundary-fixes.md` | R7b | **run-time insert** — owner fixes for 250's Part-A defect boundary (F-R7DEP.2-1…5 + U3.stopgap re-disposition; the T1 re-walk proves them deployed) | — |
+| 250b | `250b_R7FIX.11__defect-round-2.md` | R7b | **run-time insert** — defect boundary round 2 (F-1/F-3 residuals, F-5 evolved, F-6 U4 regression, F-7 hero-capture recipe; the T1b re-walk proves them deployed) | — |
 | 250c | `250c_R7FIX.3__defect-round-3.md` | R7b | **run-time insert** — defect boundary round 3 (4 leg-pin-vs-surface diagnoses; the T1c re-walk proves them deployed) | — |
 | 250d | `250d_R7FIX.4__defect-round-4.md` | R7b | **run-time insert** — defect boundary round 4 (U2 chat-tab click ordering + U5 format-bubble select arm; the T1d re-walk proves them deployed) | — |
 | 250e | `250e_R7FIX.5__defect-round-5.md` | R7b | **run-time insert** — defect boundary round 5 (U2 visible-recent pick + U5 comment-submit hook + optional U3 hardening; the T1e re-walk proves them deployed) | — |
@@ -1256,7 +1256,7 @@ sequence (BM-COMPAT-05 — historical filenames are not renamed).
   clock. Phase-4 splits (§ Decomposition decisions #11) applied before the first commit.
 | 255 | `255_R6WATCH.2__early-watch-reread.md` | R6 tail | **run-time insert** — early standing-watch re-read: the 11 `GD-WATCH.R6` rows + the four unmet clock reads, dispositioned honestly (2026-11-11 ruling: ignore dates) | pre-auth (operator ruling 2026-11-11) |
 | 256 | `256_R6FLIP.1__flip-one-early.md` | R6 tail | **run-time insert** — flip 1 evaluated/executed early (the `GD-THRESH13.R6` ≥Dec-1 park lifted per the same ruling) | pre-auth (operator ruling 2026-11-11) |
-| 257 | `257_R6OPS.1__usage-reconcile-403.md` | R6 tail | **run-time insert** — `usage.reconcile` daily-403 defect (provider report fetch denied since 2026-11-05) | — |
+| 257 | `257_R6OPS.6__usage-reconcile-403.md` | R6 tail | **run-time insert** — `usage.reconcile` daily-403 defect (provider report fetch denied since 2026-11-05) | — |
 | 258 | `258_R6OPS.2__billing-export-empty.md` | R6 tail | **run-time insert** — `billing_export_prod` zero tables since launch (the CLK-4 blocker) | — |
 | 259 | `259_R6FIX.10__u6-fixture-dist.md` | R6 tail | **run-time insert** — nightly journeys red root-caused by 206: `u6-stub-turn.fixture.json` never emitted to dist → ENOENT in the U6_CHAT leg (BL-111) | — |
 | 260 | `260_R6OPS.3__purge-job-loss.md` | R6 tail | **run-time insert** — `project.purge` job vanished without firing; tombstone 11.6d past grace (F-R6WATCH.2-1 / BL-112) | — |

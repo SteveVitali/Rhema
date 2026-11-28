@@ -137,4 +137,10 @@ Budget: ~800 changed lines incl. tests (M–L) — stop + request a split past i
 - 2026-11-26 — **Walk PASS** (`reports/2026-11-26_r7ux8-token-stream/`, walk.mjs probe-fix commit): run `01M8BB40M7BMZ4HJX1GPBCX7KY` — 59 `chat.token` frames (turn seq 0–58 monotonic, `turnId`-bound, `density:"verbose"`) arrived on the same-origin SSE tail at 07:12:39 — ~10s before `step.finished` and ~20s before `cost.final` — while earlier frames (`plan_card`, `step.started`, `usage.tick` ×3) streamed normally. All 59 deltas shared one payload `at` — the producer batch-appends a turn's deltas per flush; the "visible on SSE before turn completion" arm is proven; per-delta mid-turn granularity is the UX.9 render contract's concern, recorded in the ADR's coalescing clause. Probe fix: `run.state_changed` is per-transition — terminal check now parses `payload.to`.
 - 2026-11-26 — Teardown per the owned lifecycle: `destroy` issued (216 resources; expect the `serverless-ipv4-cloudrun-*` subnet GC-lag), orphan sweep + `rm` to follow.
 
+- 2026-11-28 — **AC6 ruled MET (GD-R7UX.8-2):** the operator judged the batched-token
+  delivery against the "tokens stream before terminal" contract — deltas precede
+  `cost.final`, seq-ordered, `turnId`-bound held on the `pr-425` walk; per-delta real-time
+  granularity is provider-timing-dependent and UX.9's render contract (ADR-137) is what's
+  user-visible. No producer-side flush ticket opened.
+
 Closed: 2026-11-26T07:16Z

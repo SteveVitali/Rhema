@@ -1,4 +1,4 @@
-# R7FIX.1 — Owner fixes for the R7DEP.2 Part-A defect boundary (run-time insert)
+# R7FIX.10 — Owner fixes for the R7DEP.2 Part-A defect boundary (run-time insert)
 
 - **Sequence:** 250a of 254 · **Phase:** round 7 (R7b) · **Kind:** ticket (run-time insert —
   250_R7DEP.2's defect path: "these need owner insert-rows on the chain (the R7FIX.2 shape) + a
@@ -14,6 +14,8 @@
   T1 act, NOT this ticket's.
 - **Production mutations:** none
 - **Size budget:** M (~250–400 changed lines — five targeted fixes + one records disposition)
+
+> **Renamed 2026-11-28 (GD-R6FIX.52-2):** this file ran as `250a_R7FIX.1`; R7FIX.1 collided with chain row 212_R7FIX.1 (pane-stopgap focus exit); id freed per GD-R6FIX.52-2. Historical references in append-only records (run ledgers, DEFERRALS, LEDGER, BUILD_INDEX, PR bodies) keep the `250a_R7FIX.1` spelling — a standing accepted-deviation, not drift.
 
 ## Goal
 The five `F-R7DEP.2-*` findings + one incumbent regression are fixed on the R7b surface so 250's
