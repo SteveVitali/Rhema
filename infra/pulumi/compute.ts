@@ -395,7 +395,10 @@ export function createCompute(args: ComputeArgs): Compute {
       updatePolicy: {
         type: "PROACTIVE",
         minimalAction: "REPLACE",
-        maxSurgeFixed: 1,
+        // Regional MIGs floor fixed maxSurge at the zone count (0 or >= zones —
+        // GCP 400s otherwise; observed on the 2026-11-28 prod roll). This MIG
+        // spans 3 zones -> 3.
+        maxSurgeFixed: 3,
         maxUnavailableFixed: 0,
         replacementMethod: "SUBSTITUTE",
       },
