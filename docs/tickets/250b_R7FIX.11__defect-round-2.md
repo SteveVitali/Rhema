@@ -1,4 +1,4 @@
-# R7FIX.2 — Owner fixes for the R7DEP.2 defect boundary, round 2 (run-time insert)
+# R7FIX.11 — Owner fixes for the R7DEP.2 defect boundary, round 2 (run-time insert)
 
 - **Sequence:** 250b of 254 · **Phase:** round 7 (R7b) · **Kind:** ticket (run-time insert —
   250_R7DEP.2's defect path, round 2; the T1 re-walk at `3d790572` discharged 3 of 5
@@ -13,6 +13,8 @@
   you do NOT touch the preview stack).
 - **Production mutations:** none
 - **Size budget:** M (~200–400 changed lines)
+
+> **Renamed 2026-11-28 (GD-R6FIX.52-2):** this file ran as `250b_R7FIX.2`; R7FIX.2 collided with chain row 223c_R7FIX.2 (demo-leg defects); id freed per GD-R6FIX.52-2. Historical references in append-only records (run ledgers, DEFERRALS, LEDGER, BUILD_INDEX, PR bodies) keep the `250b_R7FIX.2` spelling — a standing accepted-deviation, not drift.
 
 ## Goal — five residuals/new findings fixed on the surface the preview walks:
 - **F-1 residual** — `R8.showcase.spa` still fails identically: the dossier `.ui-d-l` "Clear"
