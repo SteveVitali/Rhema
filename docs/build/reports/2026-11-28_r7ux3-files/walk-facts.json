@@ -1,0 +1,76 @@
+{
+  "base": "https://rhema.tools",
+  "ts": "2026-11-28T18:52:20.318Z",
+  "ux2": {
+    "runCards": 3,
+    "states": [
+      {
+        "state": "failed",
+        "tone": "attention",
+        "decisionKinds": [],
+        "capsText": false
+      },
+      {
+        "state": "waiting_gate",
+        "tone": "needs_you",
+        "decisionKinds": [
+          "approve_scope"
+        ],
+        "capsText": false
+      },
+      {
+        "state": "completed",
+        "tone": "ready",
+        "decisionKinds": [
+          "approve_triage"
+        ],
+        "capsText": false
+      }
+    ],
+    "distinctStates": [
+      "failed",
+      "waiting_gate",
+      "completed"
+    ],
+    "distinctTones": [
+      "attention",
+      "needs_you",
+      "ready"
+    ],
+    "anyCaps": false
+  },
+  "ux3": {
+    "sections": [
+      "outline",
+      "drafts",
+      "rounds",
+      "research",
+      "voice",
+      "assets",
+      "advanced"
+    ],
+    "rows": 10,
+    "lockArms": {
+      "editableNoBadge": [
+        "Draft"
+      ],
+      "immutableBadge": [
+        "Outline",
+        "Draft",
+        "Editors letter",
+        "Response letter",
+        "Source note",
+        "Persona seed",
+        "Sample",
+        "Figure",
+        "Structure plan"
+      ],
+      "inspectBadge": []
+    },
+    "provenanceRunRows": 4,
+    "kindIcons": 10,
+    "sealed": [
+      "1"
+    ]
+  }
+}

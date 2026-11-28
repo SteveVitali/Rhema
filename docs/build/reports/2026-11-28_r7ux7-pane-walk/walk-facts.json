@@ -1,0 +1,88 @@
+{
+  "base": "https://rhema.tools",
+  "ts": "2026-11-28T18:40:10.213Z",
+  "legs": {
+    "create": {
+      "status": 302,
+      "location": "/p/untitled?created=scratch"
+    },
+    "mounted": true,
+    "initial": {
+      "panelW": "320px",
+      "ariaNow": "320"
+    },
+    "afterDrag": {
+      "panelW": "400px",
+      "ariaNow": "400",
+      "panes": {
+        "key": "rhema:panes:v2:01M8HQAAWBCEZPGA7VSFTWMH7D:01M8HQAMV44PWGZ9PMJNW4KKSQ",
+        "blob": {
+          "v": 2,
+          "view": "write",
+          "panelTab": "chat",
+          "findingCards": true,
+          "suggestionsInline": true,
+          "advanced": false,
+          "readerStep": 0,
+          "panelOpen": true,
+          "panelWidth": 400
+        }
+      }
+    },
+    "afterReload": {
+      "panelW": "400px",
+      "ariaNow": "400",
+      "panes": {
+        "key": "rhema:panes:v2:01M8HQAAWBCEZPGA7VSFTWMH7D:01M8HQAMV44PWGZ9PMJNW4KKSQ",
+        "blob": {
+          "v": 2,
+          "view": "write",
+          "panelTab": "chat",
+          "findingCards": true,
+          "suggestionsInline": true,
+          "advanced": false,
+          "readerStep": 0,
+          "panelOpen": true,
+          "panelWidth": 400
+        }
+      }
+    },
+    "afterDblclick": {
+      "panelW": "320px",
+      "ariaNow": "320",
+      "panes": {
+        "key": "rhema:panes:v2:01M8HQAAWBCEZPGA7VSFTWMH7D:01M8HQAMV44PWGZ9PMJNW4KKSQ",
+        "blob": {
+          "v": 2,
+          "view": "write",
+          "findingCards": true,
+          "suggestionsInline": true,
+          "advanced": false,
+          "readerStep": 0,
+          "panelOpen": true,
+          "panelTab": "chat"
+        }
+      }
+    },
+    "afterResetReload": {
+      "panelW": "320px",
+      "panes": {
+        "key": "rhema:panes:v2:01M8HQAAWBCEZPGA7VSFTWMH7D:01M8HQAMV44PWGZ9PMJNW4KKSQ",
+        "blob": {
+          "v": 2,
+          "view": "write",
+          "findingCards": true,
+          "suggestionsInline": true,
+          "advanced": false,
+          "readerStep": 0,
+          "panelOpen": true,
+          "panelTab": "chat"
+        }
+      }
+    }
+  },
+  "signinVia": "mailbox",
+  "email": "test+jr7ux7pane@rhema.tools",
+  "projectSlug": "untitled",
+  "verdict": "PASS"
+}
