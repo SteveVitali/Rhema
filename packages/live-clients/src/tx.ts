@@ -35,6 +35,8 @@ export class PgPoolTxRunner implements TxRunner {
 
   async run<T>(tenantId: string, fn: (tx: SqlClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
+    let wakes: ReturnType<typeof beginDeferredWakes>;
+    let result: T;
     try {
       // withTenant issues BEGIN / SET LOCAL ROLE / SET LOCAL app.tenant_id / COMMIT|ROLLBACK on this one
       // checked-out connection. D-SLO.1-6 (lever 2): the sql client registers the tx's deferred-wake bag,
@@ -42,12 +44,16 @@ export class PgPoolTxRunner implements TxRunner {
       // in-tx wakeup lands before the rows are visible and is wasted (the tail then rides the 10 s safety
       // poll). The bag drains only after `withTenant`'s COMMIT resolves; a rollback drains nothing.
       const tx = pgClientToSqlClient(client);
-      const wakes = beginDeferredWakes(tx);
-      const result = await withTenant(client, tenantId, () => fn(tx), this.opts);
-      await drainDeferredWakes(wakes);
-      return result;
+      wakes = beginDeferredWakes(tx);
+      result = await withTenant(client, tenantId, () => fn(tx), this.opts);
     } finally {
       client.release();
     }
+    // 342_R7REDIS.1 (ADR-139) — drain AFTER the connection is back in the pool: a wakeup is now a
+    // `pg_notify` that checks out a connection from this same pool, so draining while still holding the
+    // tx's connection could exhaust a bounded pool (N concurrent commits each waiting on an N+1th
+    // connection — a deadlock under the api pool's default no-wait-timeout).
+    await drainDeferredWakes(wakes);
+    return result;
   }
 }

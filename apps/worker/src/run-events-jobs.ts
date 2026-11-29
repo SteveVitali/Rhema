@@ -59,15 +59,16 @@ export async function handleRunEventsRetention(
   // buckets whose window ended over an hour ago (DB clock — the clock the upsert judges expiry by) and the
   // import first-seen stamps a ready sample never released (their 15-min window, plus margin; the api's
   // epoch-ms clock wrote them). Best-effort like the slo_samples leg: a failure is dropped, retried tomorrow.
+  // Counted via `returning 1` — the worker's `systemExec` narrows results to `{ rows }` (no rowCount).
   const rateLimitBucketsDeleted = await deps.db
-    .query(`delete from rate_limit_buckets where expires_at < now() - interval '1 hour'`, [])
-    .then(affected)
+    .query(`delete from rate_limit_buckets where expires_at < now() - interval '1 hour' returning 1`, [])
+    .then((r) => r.rows.length)
     .catch(() => 0);
   const importPreviewStampsDeleted = await deps.db
-    .query(`delete from import_preview_stamps where first_seen_ms < $1`, [
+    .query(`delete from import_preview_stamps where first_seen_ms < $1 returning 1`, [
       deps.clock.now().getTime() - IMPORT_STAMP_SWEEP_AGE_MS,
     ])
-    .then(affected)
+    .then((r) => r.rows.length)
     .catch(() => 0);
   return { deleted, sloSamplesDeleted: slo.rows.length, rateLimitBucketsDeleted, importPreviewStampsDeleted };
 }
@@ -75,11 +76,6 @@ export async function handleRunEventsRetention(
 /** An import first-seen stamp older than this is dead (its 15-min window ended long ago). */
 const IMPORT_STAMP_SWEEP_AGE_MS = 60 * 60 * 1000;
 
-/** node-postgres exposes rowCount; PGlite exposes affectedRows — read whichever is present. */
-function affected(res: unknown): number {
-  const r = res as { rowCount?: number | null; affectedRows?: number };
-  return r.rowCount ?? r.affectedRows ?? 0;
-}
 
 /**
  * `admin_actions.retention` (BL-123) — the `audit` class's enforcer: delete `admin_actions` rows

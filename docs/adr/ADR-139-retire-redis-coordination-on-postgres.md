@@ -65,7 +65,10 @@ All four move to Postgres; the Redis instance, `ioredis`, `REDIS_URL` and the
    leaves; a reconnecting browser reuses it. If it drops, the bus reconnects with doubling backoff
    (1 s → 30 s). Every time a LISTEN is established, every local tail is woken once, so a publish
    made while no LISTEN was active is read at once instead of after the 10 s poll. The worker only
-   publishes and holds no listener. Postgres rows stay the only source of truth, and the safety
+   publishes and holds no listener. `PgPoolTxRunner` now drains a transaction's deferred wakeups
+   *after* releasing its connection. A wakeup is a `pg_notify` from the same pool, so draining while
+   still holding the connection could exhaust a bounded pool; the api's default has no wait timeout,
+   so that would be a deadlock. Postgres rows stay the only source of truth, and the safety
    poll and the post-commit deferred wake (D-SLO.1-6) are unchanged. Delivery latency matches the
    pub/sub it replaces (measured ~ms on postgres:16), well inside the 2 s target. Connection count:
    −2 Redis connections per process, +0 Postgres for the worker, and +1 for the api, held only
@@ -92,8 +95,10 @@ All four move to Postgres; the Redis instance, `ioredis`, `REDIS_URL` and the
   (a hiccup and wasted spend, not data loss). So the order is: migrate Job → worker first
   (`pulumi up --target` the worker service) → full `pulumi up` (api roll + instance delete) →
   post-apply checks. Heartbeat rows are not copied from Redis. A pod that dies inside the ~20 s
-  cutover before its first Postgres beat has no row, so the post-apply check lists `running` runs
-  without one and seeds a stale row so the reaper handles them.
+  cutover before its first Postgres beat has no row. The post-apply check therefore waits at least
+  60 s after the api roll (one 20 s beat interval plus margin, so no live pod is mistaken for a dead
+  one), lists the `running` runs still without a row, and seeds each with a stale row at
+  `attempt = current_attempt` so the reaper handles it.
 - Rollback is a code rollback (`git revert` + redeploy), which recreates a Memorystore instance
   with a new IP. Removing `rhema:redisUrl` after the apply makes that self-wiring, because the
   program then composes the URL from the instance.

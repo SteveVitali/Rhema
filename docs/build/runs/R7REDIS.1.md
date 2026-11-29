@@ -58,6 +58,14 @@ R1–R7 and AC1–AC9 as in the ticket.
   integration, security-checks, web, infra); `infra/pulumi` `tsc --noEmit` exit 0 (after a local
   `npm install --no-package-lock` of its own dependencies); additive-migration lint passes.
 
+- 2026-11-29 — independent fresh-context review (sub-agent, diff only). Three findings, all fixed:
+  (1, high) `PgPoolTxRunner` drained the deferred wakeups while it still held the tx connection, and
+  each wakeup is now a `pg_notify` from the same pool, so the bounded api pool (no wait timeout) could
+  deadlock. Fix: release first, then drain. A capacity-1 pool test fails on the old order and passes
+  on the new one. (2, low) The post-apply seed instruction now waits ≥ 60 s and keeps
+  `attempt = current_attempt`. (3, low) The sweep counters read `rowCount`, which the worker's
+  `systemExec` drops, so they count `returning 1` rows instead.
+
 ## Gap table
 
 | item | required | achieved | status | evidence |

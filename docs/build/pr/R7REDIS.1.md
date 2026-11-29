@@ -26,6 +26,9 @@ fallback, was migrated first and carries the reaper tests.
 - `packages/live-clients`: `PgHeartbeatStore`, `PgRunEventBus` + `pgListenConnector`,
   `createPgThrottleStore`, and `createImportPreviewTracker(db)`. The Redis classes are removed, and so are
   `ioredis` and `createRedisThrottleStore` (contracts).
+- `PgPoolTxRunner` now drains deferred wakeups **after** releasing the transaction's connection. A
+  wakeup is now a `pg_notify` from the same pool, so this prevents a bounded-pool deadlock. The
+  independent review found it, and `tx.test.ts` has a capacity-1 pool leg that fails on the old order.
 - `apps/api/src/server.ts` and `apps/worker/src/main.ts` are rewired. `REDIS_URL` is gone from both env
   readers. Expired throttle/stamp rows are swept by the existing daily `run_events.retention` cron.
 - `infra/pulumi`: the `gcp.redis.Instance`, the `redisHost` output, the `REDIS_URL` envs and the
@@ -53,10 +56,12 @@ fallback, was migrated first and carries the reaper tests.
    rows and reaps nothing, and SSE wakeups ride the 10 s poll for that window.
 4. Full `pulumi up`. The api rolls; the Memorystore instance is deleted (Pulumi deletes last).
 5. Post-apply checks (`D-R7REDIS.1-1`):
-   - Within 60 s, `select id from runs where state in ('running','cancelling') and id not in (select
+   - **At least 60 s after the api roll** (one 20 s beat plus margin, so no live pod is mistaken for
+     dead), `select id from runs where state in ('running','cancelling') and id not in (select
      run_id from run_heartbeats)` is empty. A pod that died inside the cutover before its first Postgres
      beat shows up here. Seed it with `insert into run_heartbeats select id, workspace_id,
      current_attempt, now() - interval '10 minutes', false from runs where …` and `run.reap` handles it.
+     The seed keeps `attempt = current_attempt`; otherwise the reaper skips the row as superseded.
    - `run_heartbeats.beat_at` advances about every 20 s.
    - A signup or magic-link attempt lands a `rate_limit_buckets` row.
    - `event_delivery_latency_p95_s` stays ≤ 2 s.
