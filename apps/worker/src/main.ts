@@ -5,7 +5,6 @@
 
 import http from "node:http";
 import pg from "pg";
-import { Redis } from "ioredis";
 import { PgBoss } from "pg-boss";
 import {
   SqlEventWriter,
@@ -42,8 +41,8 @@ import {
 import { createGcsContentStore } from "@rhema/mirror";
 import {
   PgPoolTxRunner,
-  RedisHeartbeatStore,
-  RedisRunEventBus,
+  PgHeartbeatStore,
+  PgRunEventBus,
   PgBossQueue,
   createGkeJobLauncher,
   loadRs256KeysFromSecretManager,
@@ -197,12 +196,6 @@ export async function startWorker(): Promise<void> {
   // queue transport — schema CREATE + full DML), which the user role must never be granted; job payloads
   // carry no tenant rows, so the queue is transport, not tenancy.
   const pool = new pg.Pool({ connectionString: env.databaseUrl, max: 6, ...pgOpts });
-  const redis = new Redis(env.redisUrl, {
-    maxRetriesPerRequest: 3,
-    enableOfflineQueue: true,
-    lazyConnect: false,
-  });
-  const subscriber = redis.duplicate();
   // SLO.1 (§13.5 run-start/gate-resume lever) — `useListenNotify` wakes a worker the moment a job is
   // created on a `notify: true` queue (below) instead of waiting out the 2 s base poll. The dispatch
   // slice of queued→provisioning drops from ~1–2 s to ~ms; polling stays on as the correctness floor
@@ -222,7 +215,6 @@ export async function startWorker(): Promise<void> {
     console.error("[worker] pg-boss error (non-fatal, will retry):", errorLogValue(err)),
   );
   pool.on("error", (err: unknown) => console.error("[worker] pg pool error (non-fatal):", errorLogValue(err)));
-  redis.on("error", (err: unknown) => console.error("[worker] redis error (non-fatal):", errorLogValue(err)));
 
   const clock = systemClock;
   const ids = randomUlids();
@@ -235,7 +227,14 @@ export async function startWorker(): Promise<void> {
   });
   console.log("[worker] startup: keys loaded; GKE launcher is lazy (built on first launch)");
   const ledger = new SqlHoldLedger({ ids, clock });
-  const bus = new RedisRunEventBus(redis, subscriber);
+  // 342_R7REDIS.1 (ADR-139) — the worker only PUBLISHES run-event wakeups (the SSE tails live on the api):
+  // a `pg_notify` on the existing user pool, no LISTEN connection (it replaced the Redis pub/sub pair).
+  const bus = new PgRunEventBus({
+    publishDb: {
+      query: (sql, params) =>
+        pool.query(sql, params ? [...params] : undefined).then((r) => ({ rows: r.rows as unknown[] })),
+    },
+  });
   // LAZY GKE launcher: `createGkeJobLauncher` dynamically imports `@kubernetes/client-node`, a very heavy module
   // whose cold import over Cloud Run's gVisor filesystem can take MINUTES — long enough to stall startup past the
   // point where pg-boss's own DB connection times out and crashes the worker before its run consumers register
@@ -435,7 +434,9 @@ export async function startWorker(): Promise<void> {
     eventPublisher: bus,
     clock,
     ids,
-    heartbeats: new RedisHeartbeatStore(redis),
+    // 342_R7REDIS.1 (ADR-139) — `run_heartbeats` is system-tier: the reaper's scan, the cancel flag and
+    // the terminal clears ride the SYSTEM pool (the user role holds no grant on the table).
+    heartbeats: new PgHeartbeatStore(systemExec),
     tokens: new Rs256RunTokenService(keys, clock),
     ledger,
     queue: new PgBossQueue(boss),

@@ -1,13 +1,12 @@
 // The LIVE api entrypoint (D-P0.08-1 / D-P0.08b-1): construct every orchestrator DI seam against real
 // infrastructure and serve `createApp(deps)`. This is the "constructed at deploy" call-site — a thin composition
-// over @rhema/live-clients (the pg/Redis/pg-boss/Secret-Manager bindings) + @rhema/ledger + @rhema/mirror +
+// over @rhema/live-clients (the pg/pg-boss/Secret-Manager bindings) + @rhema/ledger + @rhema/mirror +
 // @rhema/obligations. It runs in the Cloud Run `api` service; the route layer + every seam are fully
 // unit-tested in-process, so this file is wiring only (it is not exercised offline — it needs a live deploy).
 
 import { serve } from "@hono/node-server";
 import { createHmac, randomUUID } from "node:crypto";
 import pg from "pg";
-import { Redis } from "ioredis";
 import { PgBoss } from "pg-boss";
 import {
   SqlEventWriter,
@@ -25,8 +24,10 @@ import { createGcsContentStore, createGcsRestoreBlobStore } from "@rhema/mirror"
 import { createObligationMountProvider, SqlObligationHook } from "@rhema/obligations";
 import {
   PgPoolTxRunner,
-  RedisHeartbeatStore,
-  RedisRunEventBus,
+  PgHeartbeatStore,
+  PgRunEventBus,
+  createPgThrottleStore,
+  pgListenConnector,
   PgBossQueue,
   loadRs256KeysFromSecretManager,
   createSecretAccessor,
@@ -57,7 +58,6 @@ import {
 import {
   createFallbackIpEmailThrottle,
   createIpEmailThrottle,
-  createRedisThrottleStore,
   createSharedIpEmailThrottle,
   errorLogValue,
   errorSummary,
@@ -75,8 +75,6 @@ import { createProxyClaimPrePass } from "./claim-prepass.js";
 /** Build the live api deps from the environment (constructs the heavy clients). */
 export async function buildApiDeps(env: ApiEnv): Promise<{ deps: ApiDeps; boss: PgBoss; pool: pg.Pool }> {
   const pool = new pg.Pool({ connectionString: env.databaseUrl });
-  const redis = new Redis(env.redisUrl);
-  const subscriber = redis.duplicate(); // a subscriber connection cannot issue other commands (§12.5)
   // SEC.1 — pg-boss owns its `pgboss` schema (CREATE/migrate on start); the user-serving role holds
   // no grant there, so the api's queue transport rides the SYSTEM DSN like the worker's. Falling
   // back to `databaseUrl` fails closed: under `rhema_app_login` the schema-touching start() throws
@@ -86,11 +84,9 @@ export async function buildApiDeps(env: ApiEnv): Promise<{ deps: ApiDeps; boss: 
   // Crash-resilience (diagnosed live P0.15h — the api exited 1 on a transient AlloyDB connect timeout over
   // Cloud Run Direct-VPC egress, which pg-boss/pg surface as an EMITTED 'error' event; an unhandled emitter
   // 'error' throws and kills the process). Handle them non-fatally, exactly as the worker does — a transient
-  // pool/boss/redis error must not take the api down; the next query/poll reconnects.
+  // pool/boss error must not take the api down; the next query/poll reconnects.
   pool.on("error", (err: unknown) => console.error("[api] pg pool error (non-fatal):", errorSummary(err)));
   boss.on("error", (err: unknown) => console.error("[api] pg-boss error (non-fatal):", errorSummary(err)));
-  redis.on("error", (err: unknown) => console.error("[api] redis error (non-fatal):", errorSummary(err)));
-  subscriber.on("error", (err: unknown) => console.error("[api] redis subscriber error (non-fatal):", errorSummary(err)));
 
   const clock = systemClock;
   const ids = randomUlids();
@@ -149,12 +145,14 @@ export async function buildApiDeps(env: ApiEnv): Promise<{ deps: ApiDeps; boss: 
   };
   const queue = new PgBossQueue(boss);
 
-  // SEC.2 (D-PRB.13-1 closed; ADR-039/040) — the signup + magic-link + oauth-signin throttles share the Redis store:
-  // one bucket per (ip|email) across ALL api instances (an atomic INCR+PEXPIRE Lua — no check-then-set
-  // race). ADR-039's outage posture is `createFallbackIpEmailThrottle`: a store failure degrades to the
-  // per-instance map for the rest of the process — never unlimited, never fail-closed on signup — and
-  // logs ONCE per instance with the error KIND only (no emails/IPs in the log line, invariant #10).
-  const throttleStore = createRedisThrottleStore(redis);
+  // SEC.2 (D-PRB.13-1 closed; ADR-039/040) — the signup + magic-link + oauth-signin throttles share ONE store:
+  // one bucket per (ip|email) across ALL api instances. 342_R7REDIS.1 (ADR-139) — the store is the Postgres
+  // `rate_limit_buckets` table on the raw account-tier pool (one atomic `insert … on conflict do update` per
+  // hit — no check-then-set race; it replaced the Redis INCR+PEXPIRE Lua). ADR-039's outage posture is
+  // `createFallbackIpEmailThrottle`: a store failure degrades to the per-instance map for the rest of the
+  // process — never unlimited, never fail-closed on signup — and logs ONCE per instance with the error
+  // KIND only (no emails/IPs in the log line, invariant #10).
+  const throttleStore = createPgThrottleStore(rawDb);
   const degraded = (label: string) => (err: unknown) =>
     console.error(
       `[api] ${label} throttle degraded to per-instance limits (store unavailable):`,
@@ -267,7 +265,14 @@ export async function buildApiDeps(env: ApiEnv): Promise<{ deps: ApiDeps; boss: 
       )
     : undefined;
 
-  const bus = new RedisRunEventBus(redis, subscriber);
+  // 342_R7REDIS.1 (ADR-139) — the run-event wakeup bus is Postgres LISTEN/NOTIFY: publishes are a
+  // `pg_notify` on the raw pool; the SSE tails share ONE dedicated LISTEN connection per instance, opened
+  // only while a tail is subscribed (it replaced the Redis pub/sub pair). Rows stay the source of truth.
+  const bus = new PgRunEventBus({
+    publishDb: rawDb,
+    connectListener: pgListenConnector(env.databaseUrl),
+    onError: (err: unknown) => console.error("[api] run-event listener error (non-fatal):", errorSummary(err)),
+  });
   // The platform-wide circuit-breaker read (credit_ledger across accounts) must NOT run on the user-facing
   // `pool` if that role bypasses RLS — that would disable tenant isolation on user requests. Use a SEPARATE
   // elevated connection when `systemDatabaseUrl` is set (so `pool` can stay a restricted RLS-enforced role); if
@@ -279,6 +284,15 @@ export async function buildApiDeps(env: ApiEnv): Promise<{ deps: ApiDeps; boss: 
           systemPool.query(sql, params ? [...params] : undefined).then((r) => ({ rows: r.rows as unknown[] })),
       }
     : null;
+  // 342_R7REDIS.1 (ADR-139) — run heartbeats are system-tier (`run_heartbeats`, no user-role grant): the
+  // internal heartbeat route writes them on the SYSTEM pool, the worker's reaper reads them on its own.
+  // Every deployed stage mounts SYSTEM_DATABASE_URL on the api (compute.ts); without it (a local run whose
+  // DATABASE_URL is the bootstrap role) the raw pool stands in — loudly, because on a restricted role every
+  // beat would fail and the reaper would go blind.
+  if (!systemExec) {
+    console.warn("[api] SYSTEM_DATABASE_URL unset — run heartbeats ride DATABASE_URL (local-only posture)");
+  }
+  const heartbeats = new PgHeartbeatStore(systemExec ?? rawDb);
   // SEC.1 (REQ-SPEC-30) — belt-and-suspenders: the api's tenant transactions pin `rhema_app_login`
   // transaction-locally, so a `DATABASE_URL` mistakenly pointed at a BYPASSRLS role still runs the
   // user surface under the non-bypass role. (`DATABASE_URL` itself is repointed by the deploy —
@@ -311,13 +325,13 @@ export async function buildApiDeps(env: ApiEnv): Promise<{ deps: ApiDeps; boss: 
   const restoreBlobs = await createGcsRestoreBlobStore(env.objectsBucket);
   const deps: ApiDeps & BetaApiDeps = {
     txRunner,
-    eventWriter: runEventWriter, // post-commit user-event fan-out over Redis
+    eventWriter: runEventWriter, // post-commit user-event fan-out over LISTEN/NOTIFY
     // REQ-ENG-2 (D-SLO.1-6) — the post-commit republish seam the run-end paths use to wake the SSE
     // tail with the COMMITTED high-water seq (the writer's own publish fires pre-commit).
     eventPublisher: bus,
     clock,
     ids,
-    heartbeats: new RedisHeartbeatStore(redis),
+    heartbeats,
     tokens: new Rs256RunTokenService(keys, clock),
     ledger: holdLedger,
     // RES.2 (REQ-SPEC-31(3)) — the Unverified platform-fault settle for the pod's POST /deliver path:
@@ -332,7 +346,7 @@ export async function buildApiDeps(env: ApiEnv): Promise<{ deps: ApiDeps; boss: 
     obligationMount: createObligationMountProvider(),
     // the obligation spawn/join hook, constructed into the delivery transaction (D-P0.12-1).
     obligationHook: new SqlObligationHook({ ids, clock, appendEvent: new SqlEventWriter(bus) }),
-    // the SSE tail subscribes to the same Redis bus for the post-commit wakeup (replay-then-tail from Postgres).
+    // the SSE tail subscribes to the same bus for the post-commit wakeup (replay-then-tail from Postgres).
     eventSubscriber: bus,
     // write-only content store: gate write-back overlays put versioned bytes (tenant-explicit; REQ-SPEC-9).
     store: artifactsStore,
@@ -387,9 +401,9 @@ export async function buildApiDeps(env: ApiEnv): Promise<{ deps: ApiDeps; boss: 
       ? { ingestBlobs: await createGcsBlobStore(env.userContentBucket) }
       : {}),
     // ONB.1 — the presign→preview-ready clock for `import_preview_p95_s` (REQ-ARCH-34): the first-seen
-    // stamp lives in Redis so it survives multi-instance polling; telemetry failures degrade to the
-    // call's own elapsed, never to a 500.
-    importPreviewTiming: createImportPreviewTracker(redis),
+    // stamp lives in Postgres (`import_preview_stamps`, 0066 — 342_R7REDIS.1) so it survives multi-instance
+    // polling; telemetry failures degrade to the call's own elapsed, never to a 500.
+    importPreviewTiming: createImportPreviewTracker(rawDb),
     ...(systemExec ? { circuitBreaker: (now: Date) => circuitBreakerState(systemExec, now).then((s) => ({ capMultiplier: s.capMultiplier })) } : {}),
     // PRB.08 billing: the system-scoped exec for the `stripe_events` intake (a system table — the restricted
     // user pool must not own it), the webhook secret, and the beta Payment Link.
@@ -436,7 +450,7 @@ export async function buildApiDeps(env: ApiEnv): Promise<{ deps: ApiDeps; boss: 
     // /signup, the verified-email run gate) mount when `db` is bound — the live tenant binding itself
     // stays D-PRB.01-3's leg (PRB.16).
     signupMode: env.signupMode,
-    // SEC.2 — the SHARED account-creation throttle (Redis; D-PRB.13-1) + the trusted web→api
+    // SEC.2 — the SHARED account-creation throttle (Postgres `rate_limit_buckets`; D-PRB.13-1) + the trusted web→api
     // client-IP channel verifier (ADR-040).
     signupThrottle,
     // F-R6SWP.1-5 — test-mailbox identities count on the dedicated `rl:testidentity` bucket.

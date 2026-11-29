@@ -9,7 +9,7 @@
 ## Architecture
 
 - `createApp(deps)` composes Hono routes with injected dependencies for in-process tests.
-- `apps/api/src/server.ts` is the live composition root: PostgreSQL, Redis, pg-boss, Secret Manager,
+- `apps/api/src/server.ts` is the live composition root: PostgreSQL (incl. the LISTEN/NOTIFY event bus), pg-boss, Secret Manager,
   and storage clients. Keep infrastructure construction separate from route logic.
 - Browsers use the web host's same-origin BFF. Better Auth's base URL and callback use the app origin;
   the web host proxies auth requests and forwards session cookies to the API.

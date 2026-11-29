@@ -1,7 +1,7 @@
 // Run creation + the internal run API (§12.4; §12.1 "api owns … run creation, internal run API"). Thin Hono
 // adapters over @rhema/orchestrator: this file maps HTTP ⇆ the orchestrator functions and enforces run-token
 // auth on the internal routes. The orchestration LOGIC (state machine, fencing, gates, ledger coupling) lives
-// in the package; the live DB/Redis/queue clients behind `deps` are constructed at deploy (deferred).
+// in the package; the live DB/queue clients behind `deps` are constructed at deploy (deferred).
 
 import { createHash } from "node:crypto";
 import { Hono } from "hono";

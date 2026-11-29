@@ -20,9 +20,9 @@
 //
 // Abuse control is the ticket's beta-grade throttle: account creation is throttled per source IP and per
 // email before any invite or provisioning work runs; over-limit answers 429 + Retry-After. SEC.2 replaced
-// the per-instance map with the SHARED Redis store (`createSharedIpEmailThrottle` over
-// `createRedisThrottleStore`, wrapped in `createFallbackIpEmailThrottle` for the Redis-outage degrade —
-// ADR-039), so two api instances count the same bucket (D-PRB.13-1 closed). The bucket key is the
+// the per-instance map with a SHARED store (`createSharedIpEmailThrottle` over the Postgres
+// `createPgThrottleStore` since ADR-139, wrapped in `createFallbackIpEmailThrottle` for the store-outage
+// degrade — ADR-039), so two api instances count the same bucket (D-PRB.13-1 closed). The bucket key is the
 // LB-appended XFF hop or the web-stamped `x-rhema-client-ip` behind a verified OIDC token — never the
 // caller-controlled first hop (ADR-040).
 

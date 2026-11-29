@@ -42,7 +42,12 @@ export interface RunEventsJobDeps {
 export async function handleRunEventsRetention(
   deps: RunEventsJobDeps,
   opts: { retentionDays?: number } = {},
-): Promise<{ deleted: number; sloSamplesDeleted?: number }> {
+): Promise<{
+  deleted: number;
+  sloSamplesDeleted?: number;
+  rateLimitBucketsDeleted?: number;
+  importPreviewStampsDeleted?: number;
+}> {
   const deleted = await deleteExpiredInternalEvents(deps.db, deps.clock.now(), opts.retentionDays);
   // STB.2 / D-P1.22-1 — `slo_samples` (0042) expires at 7 days (the probes read 10-minute windows).
   // A deploy before 0042 has no table — the delete just fails and is dropped.
@@ -50,7 +55,30 @@ export async function handleRunEventsRetention(
     .query(`delete from slo_samples where at < now() - interval '7 days'`, [])
     .then((r) => ({ rows: r.rows }))
     .catch(() => ({ rows: [] as unknown[] }));
-  return { deleted, sloSamplesDeleted: slo.rows.length };
+  // 342_R7REDIS.1 (ADR-139) — the ex-Redis coordination rows have no TTL of their own: sweep the throttle
+  // buckets whose window ended over an hour ago (DB clock — the clock the upsert judges expiry by) and the
+  // import first-seen stamps a ready sample never released (their 15-min window, plus margin; the api's
+  // epoch-ms clock wrote them). Best-effort like the slo_samples leg: a failure is dropped, retried tomorrow.
+  const rateLimitBucketsDeleted = await deps.db
+    .query(`delete from rate_limit_buckets where expires_at < now() - interval '1 hour'`, [])
+    .then(affected)
+    .catch(() => 0);
+  const importPreviewStampsDeleted = await deps.db
+    .query(`delete from import_preview_stamps where first_seen_ms < $1`, [
+      deps.clock.now().getTime() - IMPORT_STAMP_SWEEP_AGE_MS,
+    ])
+    .then(affected)
+    .catch(() => 0);
+  return { deleted, sloSamplesDeleted: slo.rows.length, rateLimitBucketsDeleted, importPreviewStampsDeleted };
+}
+
+/** An import first-seen stamp older than this is dead (its 15-min window ended long ago). */
+const IMPORT_STAMP_SWEEP_AGE_MS = 60 * 60 * 1000;
+
+/** node-postgres exposes rowCount; PGlite exposes affectedRows — read whichever is present. */
+function affected(res: unknown): number {
+  const r = res as { rowCount?: number | null; affectedRows?: number };
+  return r.rowCount ?? r.affectedRows ?? 0;
 }
 
 /**

@@ -63,7 +63,7 @@ export interface AuthHooks {
 
 /**
  * SEC.2 — the admission seams the Better Auth hooks need. `accountThrottle`/`magicLinkThrottle` are the
- * SHARED-store throttles (Redis on prod — one bucket across api instances, D-PRB.13-1 closed);
+ * SHARED-store throttles (Postgres `rate_limit_buckets` — one bucket across api instances, D-PRB.13-1 closed);
  * `verifyInternalToken` trusts the web-stamped `x-rhema-client-ip` only behind a verified OIDC token.
  */
 export interface AuthAdmission {
