@@ -95,7 +95,7 @@ export interface OrchestratorDeps {
    * inside the uncommitted transaction; every run-end terminal path re-publishes the committed
    * high-water seq through THIS seam after its commit resolves, so a run's terminal batch reaches
    * an attached SSE tail on a wakeup instead of the 10 s safety poll. Bound to the same fan-out
-   * bus the writer publishes on (Redis live); unset ⇒ no republish (the pre-fix shape — terminal
+   * bus the writer publishes on (LISTEN/NOTIFY live); unset ⇒ no republish (the pre-fix shape — terminal
    * batches ride the poll, still correct).
    */
   readonly eventPublisher?: RunEventPublisher;

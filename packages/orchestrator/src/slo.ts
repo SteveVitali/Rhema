@@ -338,7 +338,7 @@ export const SLO_SIGNALS: readonly SloSignalDef[] = [
     key: "import_preview_p95_s",
     // ONB.1 (REQ-GROWTH-1 / REQ-ARCH-34) — the amended text-import latency SLO: presign → preview-ready
     // p95 ≤ 20 s (the ticket's AC; the warm convert-svc carries the text formats). The api samples
-    // `import_preview_ms` per ready preview (elapsed from the Redis first-seen stamp at presign;
+    // `import_preview_ms` per ready preview (elapsed from the Postgres first-seen stamp at presign;
     // `detail` = the conversion sourceFormat; workspace-scoped so flagged test tenants never count).
     // The SLO covers the TEXT formats only (md/txt/html/docx — the ticket's wording); a slow PDF
     // through the same route is out of scope, never a breach. A breach means the preview is slower

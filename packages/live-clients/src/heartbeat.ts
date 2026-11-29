@@ -1,137 +1,77 @@
-// The live `HeartbeatStore` binding (D-P0.08-1): run heartbeats in Redis (Memorystore), one key per run
-// (`hb:<runId>`) with a TTL so a task that dies stops beating and ages out (§12.4). Postgres sees only
-// transitions; Redis holds the volatile liveness signal. `requestCancel` flips the `cancelRequested` flag the
-// next heartbeat read returns (Stop reaches the task). The reaper's `listStale` scan enumerates live runs via a
-// companion index set (`hb:index`) — a Redis `SCAN` over a shared cluster is discouraged, so we track the id
-// set explicitly and drop entries whose key has already expired.
+// The live `HeartbeatStore` binding (D-P0.08-1; 342_R7REDIS.1 / ADR-139): run heartbeats in the Postgres
+// `run_heartbeats` table (migration 0066), one row per running run. The task beats every 20 s through the
+// api's internal route (an upsert); terminal paths and the reaper delete the row; the `run.reap` cron reads
+// the rows whose `beat_at` is older than the stale threshold (§12.4). `requestCancel` flips the
+// `cancelRequested` flag the next heartbeat read returns (Stop reaches the task).
 //
-// The store is written against a minimal `RedisLike` surface (the exact ioredis methods used), so the full
-// beat/get/cancel/clear/listStale logic is unit-tested against an in-memory fake; the live binding is
-// `new RedisHeartbeatStore(new IORedis(url))`.
+// Each operation is ONE statement, so the Redis read-modify-write races are gone: a beat keeps a pending
+// cancel inside the upsert itself, and a cancel is a single UPDATE (no get-then-set window in which a
+// concurrent beat could erase it). There is no TTL: a row lives until something clears it, so a reaper
+// outage longer than the old 15-minute key TTL no longer drops an orphan silently (ADR-139).
+//
+// System tier: the api and the worker bind this to their SYSTEM pools — the user-serving role holds no
+// grant on the table. `beat_at` is the writer's application clock, the clock the reaper's cutoff uses.
 
-import {
-  HEARTBEAT_TTL_MS,
-  type HeartbeatRecord,
-  type HeartbeatStore,
-} from "@rhema/orchestrator";
+import type { HeartbeatRecord, HeartbeatStore, SqlClient } from "@rhema/orchestrator";
 
-/** The `hb:<runId>` heartbeat key. */
-export function heartbeatKey(runId: string): string {
-  return `hb:${runId}`;
+interface HeartbeatRow {
+  run_id: string;
+  workspace_id: string;
+  attempt: number;
+  beat_at: Date | string;
+  cancel_requested: boolean;
 }
 
-/** The companion index set holding every run id with a live heartbeat (for the reaper's scan). */
-export const HEARTBEAT_INDEX_KEY = "hb:index";
-
-/** The wire shape stored at the heartbeat key (`at` as epoch ms for a compact, timezone-free encoding). */
-interface HeartbeatWire {
-  readonly runId: string;
-  readonly attempt: number;
-  readonly workspaceId: string;
-  readonly at: number;
-  readonly cancelRequested: boolean;
-}
-
-/** Serialize a heartbeat record to its Redis value. */
-export function encodeHeartbeat(rec: HeartbeatRecord): string {
-  const wire: HeartbeatWire = {
-    runId: rec.runId,
-    attempt: rec.attempt,
-    workspaceId: rec.workspaceId,
-    at: rec.at.getTime(),
-    cancelRequested: rec.cancelRequested,
-  };
-  return JSON.stringify(wire);
-}
-
-/** Parse a Redis heartbeat value back to a record, or null when the value is absent/malformed. */
-export function decodeHeartbeat(value: string | null): HeartbeatRecord | null {
-  if (value == null) return null;
-  let wire: HeartbeatWire;
-  try {
-    wire = JSON.parse(value) as HeartbeatWire;
-  } catch {
-    return null;
-  }
-  if (typeof wire.runId !== "string" || typeof wire.at !== "number") return null;
+function toRecord(row: HeartbeatRow): HeartbeatRecord {
   return {
-    runId: wire.runId,
-    attempt: wire.attempt,
-    workspaceId: wire.workspaceId,
-    at: new Date(wire.at),
-    cancelRequested: Boolean(wire.cancelRequested),
+    runId: row.run_id,
+    workspaceId: row.workspace_id,
+    attempt: Number(row.attempt),
+    at: row.beat_at instanceof Date ? row.beat_at : new Date(row.beat_at),
+    cancelRequested: Boolean(row.cancel_requested),
   };
 }
 
-/** The minimal Redis surface the heartbeat store uses (ioredis satisfies it; a fake backs the tests). */
-export interface RedisLike {
-  get(key: string): Promise<string | null>;
-  /** SET with a TTL in seconds (`EX`) and optional `KEEPTTL` mode. */
-  set(key: string, value: string, mode: "EX", ttlSeconds: number): Promise<unknown>;
-  set(key: string, value: string, mode: "KEEPTTL"): Promise<unknown>;
-  del(...keys: string[]): Promise<number>;
-  sadd(key: string, ...members: string[]): Promise<number>;
-  srem(key: string, ...members: string[]): Promise<number>;
-  smembers(key: string): Promise<string[]>;
-  mget(...keys: string[]): Promise<(string | null)[]>;
-}
+const COLUMNS = "run_id, workspace_id, attempt, beat_at, cancel_requested";
 
-export class RedisHeartbeatStore implements HeartbeatStore {
-  private readonly ttlSeconds: number;
-  constructor(
-    private readonly redis: RedisLike,
-    ttlMs: number = HEARTBEAT_TTL_MS,
-  ) {
-    this.ttlSeconds = Math.max(1, Math.ceil(ttlMs / 1000));
-  }
+export class PgHeartbeatStore implements HeartbeatStore {
+  constructor(private readonly db: SqlClient) {}
 
   async beat(rec: Omit<HeartbeatRecord, "cancelRequested"> & { cancelRequested?: boolean }): Promise<void> {
-    // Preserve a pending cancel across beats (the task's beat must not clear a Stop request it hasn't seen yet).
-    const prior = await this.get(rec.runId);
-    const cancelRequested = rec.cancelRequested ?? prior?.cancelRequested ?? false;
-    const full: HeartbeatRecord = {
-      runId: rec.runId,
-      attempt: rec.attempt,
-      workspaceId: rec.workspaceId,
-      at: rec.at,
-      cancelRequested,
-    };
-    await this.redis.set(heartbeatKey(rec.runId), encodeHeartbeat(full), "EX", this.ttlSeconds);
-    await this.redis.sadd(HEARTBEAT_INDEX_KEY, rec.runId);
+    // `$5` null ⇒ keep whatever cancel is pending (the task's beat must not clear a Stop it has not seen).
+    await this.db.query(
+      `insert into run_heartbeats (run_id, workspace_id, attempt, beat_at, cancel_requested)
+       values ($1, $2, $3, $4, coalesce($5::boolean, false))
+       on conflict (run_id) do update
+          set workspace_id = excluded.workspace_id,
+              attempt = excluded.attempt,
+              beat_at = excluded.beat_at,
+              cancel_requested = coalesce($5::boolean, run_heartbeats.cancel_requested)`,
+      [rec.runId, rec.workspaceId, rec.attempt, rec.at, rec.cancelRequested ?? null],
+    );
   }
 
   async get(runId: string): Promise<HeartbeatRecord | null> {
-    return decodeHeartbeat(await this.redis.get(heartbeatKey(runId)));
+    const res = await this.db.query(`select ${COLUMNS} from run_heartbeats where run_id = $1`, [runId]);
+    const row = res.rows[0] as HeartbeatRow | undefined;
+    return row ? toRecord(row) : null;
   }
 
   async requestCancel(runId: string): Promise<void> {
-    const cur = await this.get(runId);
-    if (!cur) return; // no live heartbeat — nothing to flag (a queued/terminal run cancels via the DB path)
-    // KEEPTTL: flag the cancel without extending the staleness window.
-    await this.redis.set(heartbeatKey(runId), encodeHeartbeat({ ...cur, cancelRequested: true }), "KEEPTTL");
+    // No row ⇒ no live heartbeat ⇒ nothing to flag (a queued/terminal run cancels via the DB path).
+    await this.db.query("update run_heartbeats set cancel_requested = true where run_id = $1", [runId]);
   }
 
   async clear(runId: string): Promise<void> {
-    await this.redis.del(heartbeatKey(runId));
-    await this.redis.srem(HEARTBEAT_INDEX_KEY, runId);
+    await this.db.query("delete from run_heartbeats where run_id = $1", [runId]);
   }
 
   async listStale(now: Date, staleMs: number): Promise<HeartbeatRecord[]> {
-    const ids = await this.redis.smembers(HEARTBEAT_INDEX_KEY);
-    if (ids.length === 0) return [];
-    const values = await this.redis.mget(...ids.map(heartbeatKey));
-    const cutoff = now.getTime() - staleMs;
-    const stale: HeartbeatRecord[] = [];
-    const expiredIds: string[] = [];
-    ids.forEach((runId, i) => {
-      const rec = decodeHeartbeat(values[i] ?? null);
-      if (!rec) {
-        expiredIds.push(runId); // key aged out — drop the dangling index entry
-        return;
-      }
-      if (rec.at.getTime() < cutoff) stale.push(rec);
-    });
-    if (expiredIds.length > 0) await this.redis.srem(HEARTBEAT_INDEX_KEY, ...expiredIds);
-    return stale;
+    const cutoff = new Date(now.getTime() - staleMs);
+    const res = await this.db.query(
+      `select ${COLUMNS} from run_heartbeats where beat_at < $1 order by beat_at`,
+      [cutoff],
+    );
+    return (res.rows as HeartbeatRow[]).map(toRecord);
   }
 }

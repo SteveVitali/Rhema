@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { SqlClient } from "@rhema/orchestrator";
+import { createOrchestratorTestDb, type OrchestratorTestDb } from "@rhema/orchestrator/testing";
 import {
   createGcsV4SignedUrlProvider,
   createFetcherServicePort,
   createConvertJobPreview,
   createConvertServicePreview,
   createImportPreviewTracker,
+  IMPORT_PREVIEW_STAMP_TTL_MS,
   type ConvertJobArgs,
   type RestFetchLike,
   type GcsObjectsLike,
@@ -528,49 +531,56 @@ describe("createConvertServicePreview (ONB.1 / ADR-044 — the warm service-firs
   });
 });
 
-describe("createImportPreviewTracker (ONB.1 — the presign→preview-ready clock)", () => {
-  const fakeRedis = () => {
-    const store = new Map<string, string>();
-    const sets: { key: string; args: unknown[] }[] = [];
-    return {
-      store,
-      sets,
-      set: async (key: string, value: string, ...args: unknown[]) => {
-        sets.push({ key, args });
-        if (args.includes("NX") && store.has(key)) return null;
-        store.set(key, value);
-        return "OK";
-      },
-      get: async (key: string) => store.get(key) ?? null,
-      del: async (key: string) => { store.delete(key); return 1; },
-    };
-  };
+describe("createImportPreviewTracker (ONB.1 — the presign→preview-ready clock; 0066 import_preview_stamps)", () => {
+  // The real migrated schema (PGlite), queried as the api queries it: the user-serving role
+  // (`rhema_app_login`, via the tenant-tx runner) — proving the 0066 grants are sufficient.
+  let db: OrchestratorTestDb;
+  let asUser: SqlClient;
+  beforeEach(async () => {
+    db = await createOrchestratorTestDb();
+    asUser = { query: (sql, params) => db.txRunner.run("ws_ipr", (tx) => tx.query(sql, params)) };
+  });
+  afterEach(() => db.close());
 
-  it("first-seen wins: two claims return the ORIGINAL stamp (the NX write is idempotent)", async () => {
-    const r = fakeRedis();
-    let now = 1_000;
-    const t = createImportPreviewTracker(r, () => now);
-    expect(await t.claim(KEY)).toBe(1_000);
-    now = 5_000;
-    expect(await t.claim(KEY)).toBe(1_000); // the presign stamp survives the preview call
+  it("first-seen wins: two claims return the ORIGINAL stamp", async () => {
+    let now = 1_700_000_000_000;
+    const t = createImportPreviewTracker(asUser, () => now);
+    expect(await t.claim(KEY)).toBe(1_700_000_000_000);
+    now += 5_000;
+    expect(await t.claim(KEY)).toBe(1_700_000_000_000); // the presign stamp survives the preview call
+  });
+
+  it("a stamp older than 15 minutes is replaced (the NX+EX 900 expiry)", async () => {
+    let now = 1_700_000_000_000;
+    const t = createImportPreviewTracker(asUser, () => now);
+    await t.claim(KEY);
+    now += IMPORT_PREVIEW_STAMP_TTL_MS - 1;
+    expect(await t.claim(KEY)).toBe(1_700_000_000_000); // still inside the window
+    now += 1;
+    expect(await t.claim(KEY)).toBe(now); // window over → a fresh first-seen
   });
 
   it("release clears the stamp — the next claim stamps fresh", async () => {
-    const r = fakeRedis();
     let now = 1_000;
-    const t = createImportPreviewTracker(r, () => now);
+    const t = createImportPreviewTracker(asUser, () => now);
     await t.claim(KEY);
     await t.release(KEY);
     now = 9_000;
     expect(await t.claim(KEY)).toBe(9_000);
+    expect((await db.client.query("select count(*)::int n from import_preview_stamps", [])).rows).toEqual([{ n: 1 }]);
   });
 
-  it("a Redis failure degrades to null — telemetry never breaks the request", async () => {
-    const dead = {
-      set: async () => { throw new Error("redis down"); },
-      get: async () => { throw new Error("redis down"); },
-      del: async () => { throw new Error("redis down"); },
-    };
+  it("keys are independent", async () => {
+    let now = 1_000;
+    const t = createImportPreviewTracker(asUser, () => now);
+    await t.claim(KEY);
+    now = 2_000;
+    expect(await t.claim(`${KEY}-other`)).toBe(2_000);
+    expect(await t.claim(KEY)).toBe(1_000);
+  });
+
+  it("a database failure degrades to null — telemetry never breaks the request", async () => {
+    const dead: SqlClient = { query: () => Promise.reject(new Error("connection terminated")) };
     const t = createImportPreviewTracker(dead, () => 42);
     expect(await t.claim(KEY)).toBeNull();
     await expect(t.release(KEY)).resolves.toBeUndefined();

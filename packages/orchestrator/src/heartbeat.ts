@@ -1,15 +1,15 @@
-// Heartbeats live in Redis (SETEX); Postgres sees only transitions (§11.4; §12.4 step 5). The task
-// heartbeats every 20 s carrying its attempt; the record also carries `cancelRequested` (read back so Stop
-// reaches the task) and `workspaceId` (so the reaper can open a tenant-scoped transaction without a
-// cross-tenant DB scan). Live Redis wiring is the api/worker's; this is the interface + an in-memory store.
+// Heartbeats live in a volatile liveness store; the run state machine sees only transitions (§11.4;
+// §12.4 step 5). The task heartbeats every 20 s carrying its attempt; the record also carries
+// `cancelRequested` (read back so Stop reaches the task) and `workspaceId` (so the reaper can open a
+// tenant-scoped transaction without a cross-tenant DB scan). The live binding is the Postgres
+// `run_heartbeats` table (`PgHeartbeatStore` in @rhema/live-clients — 342_R7REDIS.1 / ADR-139; it replaced
+// the Memorystore Redis keys); this is the interface + an in-memory store.
 
 export const HEARTBEAT_INTERVAL_MS = 20_000; //  the task beats every 20 s (§12.4)
 export const HEARTBEAT_STALE_MS = 3 * 60_000; // stale > 3 min → orphaned (§12.4)
-// The SETEX TTL MUST exceed the stale threshold by a real margin: `at` equals the last beat, so a crashed
-// task's key expires at exactly `at + TTL`. With TTL == STALE the key evaporates the same instant it becomes
-// stale — `listStale` then sees a dangling index entry and prunes it instead of reaping the run (PRB.16 live
-// finding: a dead pod left its run `running` forever, hold still held). 15 min leaves a ~12-min reaper window.
-export const HEARTBEAT_TTL_MS = 15 * 60_000; // SETEX TTL — must be > HEARTBEAT_STALE_MS
+// ADR-139: the old `HEARTBEAT_TTL_MS` (the Redis SETEX TTL, 15 min — PRB.16's "TTL must exceed the stale
+// threshold" fix) is retired with Redis. A Postgres row has no TTL: it lives until a terminal path or the
+// reaper clears it, so there is no longer a window after which a dead run's evidence evaporates unreaped.
 
 export interface HeartbeatRecord {
   readonly runId: string;
@@ -20,7 +20,7 @@ export interface HeartbeatRecord {
 }
 
 export interface HeartbeatStore {
-  /** SETEX the run's heartbeat (overwrites; TTL = HEARTBEAT_TTL_MS). */
+  /** Record the run's heartbeat (overwrites the previous one; a pending cancel survives). */
   beat(rec: Omit<HeartbeatRecord, "cancelRequested"> & { cancelRequested?: boolean }): Promise<void>;
   get(runId: string): Promise<HeartbeatRecord | null>;
   /** Flag the run for cancellation; the next heartbeat read returns it (§12.4 Stop). */
