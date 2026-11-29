@@ -22,7 +22,8 @@
 #   rhema:appDatabaseUrl           — api DATABASE_URL (RLS-enforced role) — canonical name
 #                                    (rhema:apiDatabaseUrl still reads as a fallback for old stacks)
 #   rhema:apiSystemDatabaseUrl     — api SYSTEM_DATABASE_URL (circuit-breaker read)
-#   rhema:redisUrl                 — Memorystore redis:// URL (shared api + worker + web)
+#   rhema:redisUrl                 — RETIRED 2026-11-29 (ADR-139): no longer read; `pulumi config rm`
+#                                    it after the Memorystore-removal apply
 # NOT required (provisioned but intentionally unseeded — amended 2026-09-17):
 #   rhema-prod-ops-alert-webhook-url — the drift/balance alert sink; the alert path stays INERT
 #                                    until a destination exists (seed a version + re-add the id to
