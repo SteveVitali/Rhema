@@ -15,7 +15,8 @@
 - GCP-first deployment through TypeScript Pulumi; model inference uses the direct Anthropic API
   through the egress proxy.
 - Browser → Hono web host / same-origin BFF → API → orchestration / worker → isolated run-task.
-  PostgreSQL stores tenant data and job state; Redis coordinates live events; GCS stores artifacts.
+  PostgreSQL stores tenant data, job state, and the live-coordination signals (run heartbeats,
+  throttle buckets, LISTEN/NOTIFY event wakeups — ADR-139 retired Redis); GCS stores artifacts.
 
 | Work area                                           | Read before changing it           |
 | --------------------------------------------------- | --------------------------------- |

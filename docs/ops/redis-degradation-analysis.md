@@ -1,5 +1,10 @@
 # Redis degradation analysis (REQ-COST-4 — COST.1, 2026-10-16)
 
+> **2026-11-29 amendment (342_R7REDIS.1, ADR-139):** the design this analysis asked for is built — the
+> four consumers move onto Postgres (`run_heartbeats`, `rate_limit_buckets`, `import_preview_stamps`,
+> LISTEN/NOTIFY wakeups) and the instance is removed in code; the live apply is `D-R7REDIS.1-1`.
+> The text below is the unchanged 2026-10-16 record.
+
 This is the dated COST.1 analysis. Its prices, observations, and rulings remain the
 2026-10-16 record; consult current configuration and a new measurement before an operational
 decision. The source-level consumer dependencies below do not constitute a fresh outage drill.

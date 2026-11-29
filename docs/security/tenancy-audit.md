@@ -32,6 +32,7 @@ an allowlisted system operation is not permission to use the elevated pool for u
 |---|---|---|---|
 | `apps/api/src/server.ts` | `systemPool`, `systemExec`, `systemDatabaseUrl` | constructs the elevated pool; `systemPool` is `null` when the env is absent (fail-closed — the circuit-breaker/webhook seams degrade, they never fall back to the user pool) | pool construction |
 | `apps/api/src/server.ts` (circuit breaker) | `systemExec` → `circuitBreakerState` | reads `pause_signals` (a system table denied to `rhema_app`) | cross-tenant pause telemetry |
+| `apps/api/src/server.ts` (heartbeats) | `systemExec` → `PgHeartbeatStore` | the internal `PUT /internal/runs/:id/heartbeat` route upserts `run_heartbeats` (system-only, denied to `rhema_app`; 0066, ADR-139) — run-token authenticated, never a user route | the worker's reaper reads the same rows cross-tenant |
 | `apps/api/src/billing-routes.ts` | `systemExec` → `insertStripeEvent` | Stripe webhook intake writes `stripe_events` (system-only; the event may name any tenant's ids before the workspace is resolved) | intake precedes tenant resolution |
 | `apps/api/src/claim-prepass.ts` | `systemExec` | estimate claim pre-pass mints `proxy_allowlists` / `proxy_credentials` rows | `proxy_*` are system-only tables |
 | `apps/api/src/index.ts` | `systemExec` | composition root forwards the seam into billing deps | plumbing only |
