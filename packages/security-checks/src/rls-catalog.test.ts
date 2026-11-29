@@ -89,6 +89,7 @@ const WS_EXEMPTIONS = new Map<string, string>([
   ["admin_actions", "operator audit — support/admin act cross-tenant by design (0020)"],
   ["pause_signals", "proxy→worker pause transport — system-scoped, never user-served (0041)"],
   ["outbox", "request→worker job transport — marker+intent in one tx; system-scoped, never user-served (0064)"],
+  ["run_heartbeats", "run liveness for the reaper — api internal route + worker reaper on the system pools; never user-served (0066)"],
   ["slo_samples", "platform SLO telemetry — api writes inside its tenant tx; worker probes cross-tenant percentiles; 7d retention (0042)"],
   ["run_events_default", "default partition of RLS-forced run_events; no direct app grant (0008)"],
   ["run_events_internal", "system-scoped internal events — never served on a tenant route; 30d retention (0008)"],
@@ -125,6 +126,9 @@ const NON_TENANT = new Set([
   // R7DEM.6b (0061; REQ-TOUR-9) — the anonymous demo funnel; the user-serving role reaches it
   // only through the SECURITY DEFINER insert (USER_ROLE_GRANTS pins it `-`).
   "demo_events",
+  // 342_R7REDIS.1 (0066; ADR-139) — the ex-Redis coordination stores: pre-hashed throttle keys and
+  // opaque quarantine-key stamps, no tenant key and no user content.
+  "rate_limit_buckets", "import_preview_stamps",
   "estimate_cache", "estimator_config", "estimator_fits", "stripe_events",
   "stripe_event_redrives",
   // ECON.1 (0049) — the calibration aggregates/cells are cross-tenant platform data (no tenant key);
@@ -310,6 +314,8 @@ const USER_ROLE_GRANTS: Record<string, string> = {
   run_events_default: "-",
   pause_signals: "-",
   outbox: "i", // BL-115 (0064) — the delayed arms' durable intent, written inside the tenant tx
+  // 342_R7REDIS.1 (0066; ADR-139) — liveness rides the system pools only (api internal route, worker reaper).
+  run_heartbeats: "-",
   stripe_events: "-",
   stripe_event_redrives: "-", // R6FIX.5 (0060) — operator-cli audit sink on the system pool; no user grant
   deployments: "-",
@@ -372,6 +378,11 @@ const USER_ROLE_GRANTS: Record<string, string> = {
   user_refund_requests: "si",
   trial_spend_daily: "siu",
   trial_unlock_checks: "si",
+  // 342_R7REDIS.1 (0066; ADR-139) — the shared throttle upserts on the api's raw pool (expired rows are
+  // reused in place and swept by the worker's system-pool retention cron, so no DELETE); the import
+  // first-seen stamp is claimed, replaced and released (DELETE) by the api.
+  rate_limit_buckets: "siu",
+  import_preview_stamps: "siud",
   // ---- full DML (the ordinary user-serving surface) ------------------------------------------------
   access_log: "siud",
   account: "siud",

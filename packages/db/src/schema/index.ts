@@ -24,3 +24,4 @@ export * from "./ai-use.js"; // PRB.11: append-only AI-use statement additions (
 export * from "./account-export.js"; // P1.18: account_exports (REQ-ACCT-3 zip job + link state)
 export * from "./cost-calibration.js"; // ECON.1: the durable calibration store (0049)
 export * from "./outbox.js"; // 298_R6FIX.31: outbox (0064 — delayed-arm intent transport)
+export * from "./live-coordination.js"; // 342_R7REDIS.1: run_heartbeats, rate_limit_buckets, import_preview_stamps (0066)
