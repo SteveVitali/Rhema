@@ -59,7 +59,7 @@ export async function handleRunEventsRetention(
   // buckets whose window ended over an hour ago (DB clock — the clock the upsert judges expiry by) and the
   // import first-seen stamps a ready sample never released (their 15-min window, plus margin; the api's
   // epoch-ms clock wrote them). Best-effort like the slo_samples leg: a failure is dropped, retried tomorrow.
-  // Counted via `returning 1` — the worker's `systemExec` narrows results to `{ rows }` (no rowCount).
+  // Counted via `returning 1` — the worker's system-pool client narrows results to `{ rows }` (no rowCount).
   const rateLimitBucketsDeleted = await deps.db
     .query(`delete from rate_limit_buckets where expires_at < now() - interval '1 hour' returning 1`, [])
     .then((r) => r.rows.length)
