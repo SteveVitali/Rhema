@@ -171,6 +171,9 @@ export interface DatabaseConfig {
    * The ZONAL→REGIONAL transition is an in-place settings patch with an instance restart —
    * never a replace; a `pulumi preview` showing `+-` on `rhema-prod-postgres` aborts the
    * deploy. Ignored on AlloyDB (its instance has its own `availabilityType`).
+   * 2026-11-29 (ADR-138, `GD-COST-TRIM.R7`): prod returns to ZONAL — the operator ruled HA
+   * optional for the cost cut; the REGIONAL→ZONAL direction is the same in-place patch +
+   * restart (the standby is dropped; the primary zone, private IP, backups and PITR stay).
    */
   cloudSqlAvailabilityType?: "ZONAL" | "REGIONAL";
   /**
@@ -348,14 +351,18 @@ export interface StageConfig {
    * Real ×2 needed a shared frontend first — ADR-122 (ruled by GD-REMAINING.R6,
    * 2026-10-23) lands it: the internal passthrough NLB below owns the one address
    * consumers dial, the NICs go ephemeral, and only then may the fact exceed 1 —
-   * `compute.ts` enforces that at eval time.
+   * `compute.ts` enforces that at eval time. 2026-11-29 (ADR-138): prod is back to 1 on
+   * the `"direct-ip"` frontend (the ILB's forwarding-rule minimum was the cost).
    */
   readonly egressProxyTargetSize: number;
   /**
    * R6INF.2 (ADR-122) — the egress-proxy frontend addressing design:
    * - `"direct-ip"`: the pre-ILB shape — consumers dial the MIG's one reserved
    *   `networkInterfaces[].networkIp`; `targetSize` must stay 1 (the single static
-   *   internal IP can have exactly one holder).
+   *   internal IP can have exactly one holder) AND `egressProxyIpPin` must be true (an
+   *   unpinned direct-ip NIC changes address on every recreate — `compute.ts` throws).
+   *   ADR-138 (2026-11-29) returns prod here: no forwarding rule, the reserved `proxy-ip`
+   *   follows autoheal/template rolls, and consumers self-wire to it.
    * - `"ilb"`: an internal passthrough NLB (the `proxy-vip` reserved internal Address +
    *   `proxy-be` RegionBackendService + `proxy-fr` ForwardingRule) fronts the MIG — the
    *   VIP, never a NIC, is the address `rhema:proxyBaseUrl` consumers dial.
@@ -369,7 +376,9 @@ export interface StageConfig {
    * dial the old direct IP. Final posture is false everywhere: the VIP replaces the NIC
    * pin and the `proxy-ip` reservation stays reserved-but-unused as the rollback path
    * (ADR-122 §Rollback). `targetSize > 1` is legal only when this is false AND the
-   * frontend is `"ilb"` — the `compute.ts` guard asserts exactly that.
+   * frontend is `"ilb"` — the `compute.ts` guard asserts exactly that. ADR-138: the pin is
+   * also the PERMANENT half of the `"direct-ip"` frontend (required true there), and a
+   * pinned template rolls by RECREATE (no surge — a surge instance can't take the one IP).
    */
   readonly egressProxyIpPin: boolean;
 }
@@ -529,10 +538,15 @@ export const STAGES: Record<StageKind, StageConfig> = {
     // excepted from the $15 deploy rule). The ZONAL→REGIONAL transition is an in-place
     // `availabilityType` patch with an instance restart — backups + the 7-day PITR window are
     // preserved (PROD-BRINGUP §12c). 35 daily backups retained.
+    // 2026-11-29 (ADR-138 / GD-COST-TRIM.R7 — operator, AskUserQuestion in the GCP cost-audit
+    // session: "Rhema SQL single-zone"; HA ruled optional): back to ZONAL (≈ −$25.5/mo). This
+    // reverses GD-HA.R6's SQL arm. Same in-place `availabilityType` patch + one restart; the
+    // 35 daily backups + 7-day PITR are unchanged. A zone outage now means downtime until the
+    // zone recovers or a PITR restore/clone into another zone (the R6OPS.1 drill: RTO 579 s).
     database: {
       engine: "cloudsql",
       cloudSqlTier: "db-g1-small",
-      cloudSqlAvailabilityType: "REGIONAL",
+      cloudSqlAvailabilityType: "ZONAL",
       paused: false,
       backupRetentionDays: 35,
     },
@@ -568,9 +582,16 @@ export const STAGES: Record<StageKind, StageConfig> = {
     // drops the transitional `networkIp` pin (ephemeral NICs — the VIP, never a NIC, is the
     // stable endpoint) and grows the regional MIG to TWO instances for the HA posture
     // (GD-HA.R6). F-R6INF.1-1's guard stays: `>1` remains illegal under a pin or no frontend.
-    egressProxyTargetSize: 2,
-    egressProxyFrontend: "ilb",
-    egressProxyIpPin: false,
+    // 2026-11-29 (ADR-138 / GD-COST-TRIM.R7 — operator, AskUserQuestion in the GCP cost-audit
+    // session: "Rhema single proxy VM"): ONE proxy VM on the direct-ip frontend. The internal
+    // passthrough NLB (`proxy-vip`/`proxy-be`/`proxy-fr`, ≈ $18/mo forwarding-rule minimum)
+    // is removed; the template pins a reserved `proxy-ip` (auto-assigned, kept across
+    // autoheal + RECREATE rolls) and prod's consumers self-wire to it (`rhema:proxyBaseUrl`
+    // is no longer set in Pulumi.prod.yaml). Reverses GD-HA.R6's proxy arm / ADR-122's ×2:
+    // an instance loss is now minutes of fail-closed egress outage until autoheal.
+    egressProxyTargetSize: 1,
+    egressProxyFrontend: "direct-ip",
+    egressProxyIpPin: true,
   },
 };
 

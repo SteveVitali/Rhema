@@ -38,6 +38,8 @@
 #   rhema:proxyImage               — …/egress-proxy@sha256:…
 #   rhema:internalApiUrl           — defaults to https://api.rhema.tools when unset
 #   rhema:proxyBaseUrl             — the proxy MIG's internal base URL (set after the MIG stands up)
+#                                    (2026-11-29, ADR-138: NOT set on prod any more — consumers self-wire
+#                                    to the pinned `proxy-ip`; setting it would override the self-wire)
 #   rhema:emailFrom                — e.g. hello@rhema.tools (Resend-verified domain)
 #   rhema:googleOauthClientId      — PRB.16: the OAuth WEB CLIENT ID from APIs & Services → Credentials
 #                                    (plain config — the matching SECRET is SM rhema-prod-google-oauth-client-secret).
@@ -481,7 +483,10 @@ config:
   rhema:proxyImage: us-central1-docker.pkg.dev/rhema-507501/rhema-prod/egress-proxy@sha256:8a295857fc44c67e4d584a787aac644c03c1f4f4d7bb069bf7023797d0aab391
   # 2026-10-24 — R6INF.2 (ADR-122) up B: repoint consumers to the ILB VIP (proxyVipAddress output);
   # the direct 10.8.16.4 path stays live for in-flight pods until the post-soak cleanup update.
-  rhema:proxyBaseUrl: http://10.8.16.7:8443
+  # (was: rhema:proxyBaseUrl: http://10.8.16.7:8443)
+  # 2026-11-29 — ADR-138 (GD-COST-TRIM.R7): rhema:proxyBaseUrl is REMOVED. Prod moves to ONE pinned
+  # direct-ip proxy VM (no ILB / VIP); the worker ANTHROPIC_BASE_URL + api EGRESS_PROXY_URL self-wire
+  # to the reserved `proxy-ip` (Pulumi output `proxyIpAddress`) in the same `up`, so no literal can dangle.
   rhema:internalApiUrl: https://rhema-prod-api-e745ce0-tkbl73n3tq-uc.a.run.app
   rhema:stripePaymentLinkUrl: https://buy.stripe.com/14AaEQbU030E61k5D7a7C00
   rhema:collabDatabaseUrl:

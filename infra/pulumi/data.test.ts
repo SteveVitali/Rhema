@@ -58,8 +58,8 @@ describe("SPA.13 — user-content bucket CORS for the browser's direct-PUT uploa
 
 describe("R6INF.1 — Cloud SQL availabilityType is a stage fact (REQ-DEP-3; GD-HA.R6)", () => {
   it("the DatabaseInstance reads cfg.database.cloudSqlAvailabilityType — never a bare literal", () => {
-    // The HA posture moved from a program literal to the stage fact (prod pins REGIONAL —
-    // the ruled paid-launch posture; the ZONAL→REGIONAL transition is an in-place patch).
+    // The HA posture moved from a program literal to the stage fact (prod pinned REGIONAL under
+    // GD-HA.R6, ZONAL again since ADR-138 — either transition is an in-place patch).
     // A reintroduced `availabilityType: "ZONAL"`/`"REGIONAL"` literal in the Cloud SQL block
     // would silently decouple the deployed shape from the asserted fact — this pin fails.
     expect(SRC).toContain('availabilityType: cfg.database.cloudSqlAvailabilityType ?? "ZONAL"');

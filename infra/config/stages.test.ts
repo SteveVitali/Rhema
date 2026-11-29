@@ -74,13 +74,15 @@ describe("managed Postgres engine + preview guards (AC2 — GCP; prod→Cloud SQ
     expect(d.backupRetentionDays).toBe(35); // daily automated backups; PITR caps at 7d (Cloud SQL)
   });
 
-  it("prod Cloud SQL is REGIONAL — the GD-HA.R6 ruled HA posture (R6INF.1 / REQ-DEP-3)", () => {
-    // The paid-launch HA ruling (LEDGER GD-HA.R6, 2026-10-20): Cloud SQL ZONAL→REGIONAL is
-    // authorized (+$25.55/mo core, ADR-082; the ruling excepts the HA delta from the $15
-    // deploy rule). The flip is an in-place `settings.availabilityType` patch with an
-    // instance restart — never a resource replace. Pinning the fact: a revert to "ZONAL"
-    // is itself a posture change requiring its own ruling.
-    expect(STAGES.prod.database.cloudSqlAvailabilityType).toBe("REGIONAL");
+  it("prod Cloud SQL is ZONAL — GD-COST-TRIM.R7 reverses GD-HA.R6's SQL arm (ADR-138)", () => {
+    // History: the paid-launch HA ruling (LEDGER GD-HA.R6, 2026-10-20) took prod
+    // ZONAL→REGIONAL (R6INF.1). 2026-11-29 the operator ruled HA optional for the GCP cost
+    // cut ("Rhema SQL single-zone" — GD-COST-TRIM.R7, ADR-138): back to ZONAL (≈ −$25.5/mo).
+    // Either direction is an in-place `settings.availabilityType` patch with one instance
+    // restart — never a resource replace. Pinning the fact: flipping back to "REGIONAL" is
+    // itself a posture change requiring its own ruling. Backups + PITR are unchanged.
+    expect(STAGES.prod.database.cloudSqlAvailabilityType).toBe("ZONAL");
+    expect(STAGES.prod.database.backupRetentionDays).toBe(35);
   });
 
   it("dev + preview stay on AlloyDB (dev is the already-live substrate; preview is small/paused)", () => {
@@ -210,14 +212,16 @@ describe("cloudRun posture stage facts (COST.1; REQ-COST-1/2/3; H9 ruling-(a) cl
 });
 
 describe("egress-proxy MIG + the ILB frontend (R6INF.1/R6INF.2; REQ-DEP-3; GD-HA.R6; ADR-122)", () => {
-  it("prod is at the ADR-122 cutover shape — ephemeral NICs + size 2 behind the VIP", () => {
-    // GD-REMAINING.R6 approved the ADR-122 implementation. The `up` A/B window (frontend
-    // live + `egressProxyIpPin:true` + size 1) completed with consumers repointed to the
-    // VIP; the cutover (`up` C) drops the pin and grows to ×2 — the HA posture GD-HA.R6
-    // approved. The reserved 10.8.16.4 Address survives as a retained rollback resource.
-    expect(STAGES.prod.egressProxyFrontend).toBe("ilb");
-    expect(STAGES.prod.egressProxyIpPin).toBe(false);
-    expect(STAGES.prod.egressProxyTargetSize).toBe(2);
+  it("prod is ONE pinned direct-ip VM — no ILB (ADR-138 / GD-COST-TRIM.R7)", () => {
+    // History: GD-REMAINING.R6 approved ADR-122 and prod ran ×2 behind the ILB VIP from
+    // 2026-10-24 (R6INF.2). 2026-11-29 the operator ruled the single proxy VM ("Rhema single
+    // proxy VM", GD-COST-TRIM.R7): the ILB's ≈$18/mo forwarding-rule minimum goes, the MIG
+    // drops to 1 and the template pins a reserved `proxy-ip` so the consumer address survives
+    // autoheal + template rolls (ADR-122's own revisit trigger: "revert to size-1-with-
+    // autoheal").
+    expect(STAGES.prod.egressProxyFrontend).toBe("direct-ip");
+    expect(STAGES.prod.egressProxyIpPin).toBe(true);
+    expect(STAGES.prod.egressProxyTargetSize).toBe(1);
   });
 
   it("non-prod runs the final ILB posture at size 1 — self-wired to the VIP", () => {
@@ -230,7 +234,7 @@ describe("egress-proxy MIG + the ILB frontend (R6INF.1/R6INF.2; REQ-DEP-3; GD-HA
     }
   });
 
-  it("INVARIANT: targetSize > 1 only when frontend === 'ilb' AND ipPin === false (F-R6INF.1-1)", () => {
+  it("INVARIANT: targetSize > 1 only when frontend === 'ilb' AND ipPin === false; direct-ip ⇒ pinned ×1 (F-R6INF.1-1, ADR-138)", () => {
     // The cross-stage form of compute.ts's eval-time guard — a stage whose facts express
     // the non-converging shape (×2 while a static IP is pinned, or ×2 with no frontend)
     // fails here even before preview. This is the assertion F-R6INF.1-1 owes forever.
@@ -239,10 +243,13 @@ describe("egress-proxy MIG + the ILB frontend (R6INF.1/R6INF.2; REQ-DEP-3; GD-HA
         expect(cfg.egressProxyFrontend, name).toBe("ilb");
         expect(cfg.egressProxyIpPin, name).toBe(false);
       }
-      // The transitional pin is legal only WITH the frontend standing up in the same
-      // shape — `pin && !frontend` would bind a reserved IP the consumers can't fail over.
-      if (cfg.egressProxyIpPin) {
-        expect(cfg.egressProxyFrontend, name).toBe("ilb");
+      // ADR-138: the direct-ip frontend is the pinned single-holder shape — consumers dial
+      // the template's reserved `networkIp`, so it must be pinned (an unpinned NIC changes
+      // address on every recreate) and stay at size 1 (one static IP, one holder). The pin
+      // with the ILB stays legal as ADR-122's transitional A/B window.
+      if (cfg.egressProxyFrontend === "direct-ip") {
+        expect(cfg.egressProxyIpPin, name).toBe(true);
+        expect(cfg.egressProxyTargetSize, name).toBe(1);
       }
       expect(Number.isInteger(cfg.egressProxyTargetSize), name).toBe(true);
       expect(cfg.egressProxyTargetSize, name).toBeGreaterThanOrEqual(1);

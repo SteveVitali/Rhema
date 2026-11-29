@@ -157,6 +157,55 @@ describe("R6INF.2 — the proxy ILB frontend (ADR-122; REQ-DEP-3; GD-REMAINING.R
   });
 });
 
+describe("ADR-138 — the GCP cost trim (GD-COST-TRIM.R7, 2026-11-29)", () => {
+  const PROD_YAML = readFileSync(fileURLToPath(new URL("./Pulumi.prod.yaml", import.meta.url)), "utf8");
+
+  it("direct-ip without the pin is refused at eval time, before the MIG", () => {
+    // No VIP + an ephemeral NIC = a new address on every recreate = dangling consumers.
+    const guard = SRC.indexOf("if (!ilbFrontend && !cfg.egressProxyIpPin)");
+    const mig = SRC.indexOf('new gcp.compute.RegionInstanceGroupManager(name("proxy-mig")');
+    expect(guard).toBeGreaterThan(-1);
+    expect(guard).toBeLessThan(mig);
+  });
+
+  it("a pinned template rolls by RECREATE with zero surge (the one IP can't be shared)", () => {
+    const mig = SRC.slice(SRC.indexOf('new gcp.compute.RegionInstanceGroupManager(name("proxy-mig")'));
+    expect(mig).toContain("updatePolicy: cfg.egressProxyIpPin");
+    const pinned = mig.slice(mig.indexOf("updatePolicy: cfg.egressProxyIpPin"), mig.indexOf(": {", mig.indexOf("updatePolicy: cfg.egressProxyIpPin") + 40));
+    expect(pinned).toContain("maxSurgeFixed: 0");
+    expect(pinned).toContain("maxUnavailableFixed: 3");
+    expect(pinned).toContain('replacementMethod: "RECREATE"');
+    expect(pinned).toContain('instanceRedistributionType: "NONE"');
+  });
+
+  it("prod self-wires its proxy consumers — no `rhema:proxyBaseUrl` literal in Pulumi.prod.yaml", () => {
+    // The pinned `proxy-ip` is auto-assigned; a committed literal would dangle (ADR-122 §Rollback
+    // caveat). Both consumers fall back to `(proxyVip ?? proxyIp)!.address` (asserted above).
+    expect(PROD_YAML).not.toMatch(/^\s*rhema:proxyBaseUrl:/m);
+  });
+
+  it("the run-task cluster turns GKE Managed Prometheus off and keeps only system metrics", () => {
+    const gke = SRC.slice(
+      SRC.indexOf('new gcp.container.Cluster(name("run-task-gke")'),
+      SRC.indexOf('new gcp.container.NodePool(name("run-task-pool")'),
+    );
+    expect(gke).toContain('enableComponents: ["SYSTEM_COMPONENTS"]');
+    expect(gke).toContain("managedPrometheus: { enabled: false }");
+  });
+
+  it("the image repo's cleanup set is the unit-tested helper fed by every pinned image ref", () => {
+    const repo = SRC.slice(SRC.indexOf('new gcp.artifactregistry.Repository(name("images")'));
+    expect(SRC).toContain('import { imageCleanupPolicies } from "./image-cleanup";');
+    expect(repo).toContain("cleanupPolicyDryRun: false");
+    expect(repo).toContain("imageCleanupPolicies(`rhema-${stack}`, [");
+    expect(repo).toContain("...Object.values(args.serviceImages ?? {})");
+    expect(repo).toContain("pulumi.output(args.proxyImage)");
+    expect(repo).toContain("pulumi.output(args.runTaskImageDigest)");
+    // The BL-122 keep-everything-tagged rule is gone (unbounded growth).
+    expect(SRC).not.toContain('id: "keep-tagged"');
+  });
+});
+
 describe("R6HRD.1 — the proxy DSN leaves template metadata for a Secret Manager NAME (F-R6DEP4-2)", () => {
   const INDEX_SRC = readFileSync(fileURLToPath(new URL("./index.ts", import.meta.url)), "utf8");
 
