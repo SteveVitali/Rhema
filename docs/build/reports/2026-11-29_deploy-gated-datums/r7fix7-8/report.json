@@ -1,0 +1,124 @@
+{
+  "tool": "rhema-journeys",
+  "nonce": "4ccfba7831a9",
+  "startedAt": "2026-11-29T18:55:28.327Z",
+  "finishedAt": "2026-11-29T18:58:56.210Z",
+  "webBaseUrl": "https://rhema.tools",
+  "apiBaseUrl": "https://api.rhema.tools",
+  "provenance": {
+    "expected": "eda1b7d8bfa05b05533970ec53ca023ec2bd21ed",
+    "observed": {
+      "web": "eda1b7d8bfa05b05533970ec53ca023ec2bd21ed",
+      "api": "eda1b7d8bfa05b05533970ec53ca023ec2bd21ed"
+    },
+    "match": true
+  },
+  "spend": {
+    "weeklyMeteredUsd": 0,
+    "capUsd": 5,
+    "withinCap": true
+  },
+  "renderer": {
+    "expect": null
+  },
+  "results": [
+    {
+      "id": "P1.project",
+      "journey": "phone",
+      "owner": "UX.2",
+      "expected": "green",
+      "paid": false,
+      "outcome": "fail",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 6211,
+      "error": ".ide-phonebar a \"◎\": occluded at its center point by (no element at point)",
+      "screenshot": "P1.project.png"
+    },
+    {
+      "id": "P1.pill",
+      "journey": "phone",
+      "owner": "UX.2",
+      "expected": "green",
+      "paid": false,
+      "outcome": "pass",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 8399,
+      "screenshot": "P1.pill.png"
+    },
+    {
+      "id": "P1.runsheet",
+      "journey": "phone",
+      "owner": "UX.2",
+      "expected": "green",
+      "paid": false,
+      "outcome": "pass",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 4029,
+      "screenshot": "P1.runsheet.png"
+    },
+    {
+      "id": "P1.outline",
+      "journey": "phone",
+      "owner": "UX.2",
+      "expected": "green",
+      "paid": false,
+      "outcome": "pass",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 4625,
+      "screenshot": "P1.outline.png"
+    },
+    {
+      "id": "P1.figures",
+      "journey": "phone",
+      "owner": "UX.2",
+      "expected": "green",
+      "paid": false,
+      "outcome": "pass",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 5075,
+      "screenshot": "P1.figures.png"
+    },
+    {
+      "id": "P1.app-new",
+      "journey": "phone",
+      "owner": "UX.2",
+      "expected": "green",
+      "paid": false,
+      "outcome": "pass",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 2915,
+      "screenshot": "P1.app-new.png"
+    },
+    {
+      "id": "T4",
+      "journey": "both",
+      "owner": "STB.5a",
+      "expected": "green",
+      "paid": false,
+      "outcome": "pass",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 16865,
+      "screenshot": "T4.png"
+    },
+    {
+      "id": "T5",
+      "journey": "both",
+      "owner": "STB.5a",
+      "expected": "green",
+      "paid": false,
+      "outcome": "pass",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 158609,
+      "screenshot": "T5.png"
+    }
+  ],
+  "passed": false
+}
