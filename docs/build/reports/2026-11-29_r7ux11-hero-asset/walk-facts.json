@@ -1,0 +1,40 @@
+{
+  "base": "https://rhema.tools",
+  "ts": "2026-11-29T18:17:35.150Z",
+  "legs": {
+    "get": {
+      "status": 200
+    },
+    "slot": {
+      "hasSlot": true,
+      "hasVideo": true,
+      "hasPlaceholder": false,
+      "heroSrc": "/assets/media/hero-tour.mp4",
+      "heroSrcArmed": true,
+      "posterAttr": "/assets/media/hero-tour-poster.jpg",
+      "muted": true,
+      "loop": true,
+      "playsInline": true,
+      "ariaLabel": "A recorded walk through a real review — replayed from the demo record.",
+      "boxPx": {
+        "w": 540,
+        "h": 304
+      },
+      "aspect": "16 / 9"
+    },
+    "clip": {
+      "url": "/assets/media/hero-tour.mp4",
+      "status": 200,
+      "contentType": "video/mp4",
+      "bytes": 780708
+    },
+    "poster": {
+      "url": "/assets/media/hero-tour-poster.jpg",
+      "status": 200,
+      "contentType": "image/jpeg",
+      "bytes": 5769
+    },
+    "ssrLazy": true
+  },
+  "verdict": "PASS"
+}
