@@ -29,7 +29,9 @@ on:
   # red, closing itself the first nightly after that deploy (GD-THRESH6.R6's literal arm).
   schedule:
     - cron: "5 6 * * *" # nightly $0 legs
-    - cron: "35 4 * * 1" # weekly paid leg (Monday 04:35 UTC — inside the off-peak window)
+    # 2026-11-28 (GD-PAIDCRON.OFF): weekly paid arm disabled by operator ruling — paid legs
+    # stay dispatchable manually via workflow_dispatch paid:true under the standing guards.
+    # - cron: "35 4 * * 1" # weekly paid leg (Monday 04:35 UTC — inside the off-peak window)
   workflow_dispatch:
     inputs:
       stage:
