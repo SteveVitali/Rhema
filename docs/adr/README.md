@@ -143,3 +143,4 @@ One row per ADR, numeric order. Regenerate with `build-memory adr-index`
 | [ADR-135](ADR-135-chat-json-mutation-debited-charge.md) | The chat panel's JSON mutation contract, the debited-charge field, and the stub-turn fixture | — | accepted — 2026-11-06 (R7TALK.1a) |
 | [ADR-136](ADR-136-import-supersede-freeze-cause.md) | `superseded_by_import`, and the REQ-DATA-14 empty-head definition | 235_R7HOME.2a | Accepted |
 | [ADR-137](ADR-137-token-level-chat-streaming.md) | token-level chat streaming: the `chat.token` event and its replay semantics | 331_R7UX.8 | Accepted |
+| [ADR-138](ADR-138-gcp-cost-trim-zonal-sql-single-proxy.md) | GCP cost trim — ZONAL Cloud SQL, one pinned direct-ip proxy VM, no GKE Managed Prometheus, bounded image retention | — (post-chain cost cut; gate `GD-COST-TRIM.R7`) | Accepted (source; the prod apply is owed — `D-COSTTRIM.R7-1`) |
