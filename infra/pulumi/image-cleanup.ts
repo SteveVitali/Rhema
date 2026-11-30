@@ -44,6 +44,14 @@ export interface CleanupPolicy {
 const DIGEST_REF = /^[a-z0-9.-]+-docker\.pkg\.dev\/[^/]+\/([^/]+)\/[^@\s]+@(sha256:[0-9a-f]{64})$/;
 
 /**
+ * Artifact Registry caps each cleanup-policy prefix at 64 characters (`invalid prefix longer than
+ * 64 characters`, live finding on the first prod apply, 2026-11-30). A full version name is
+ * `sha256:` + 64 hex = 71, so the KEEP rule carries the 64-char prefix (`sha256:` + 57 hex):
+ * still a unique match in practice, and it never widens beyond the pinned digests' own names.
+ */
+export const AR_PREFIX_MAX = 64;
+
+/**
  * The `sha256:<hex>` version names among `refs` that live in `repositoryId` (Docker versions in
  * Artifact Registry are named by their manifest digest). Refs in other repos, tag refs and the
  * placeholder image are ignored — they are not versions this repo's policy can delete.
@@ -73,7 +81,13 @@ export function imageCleanupPolicies(
       mostRecentVersions: { keepCount: KEEP_RECENT_VERSIONS },
     },
     ...(pinned.length > 0
-      ? [{ id: "keep-pinned", action: "KEEP" as const, condition: { versionNamePrefixes: pinned } }]
+      ? [
+          {
+            id: "keep-pinned",
+            action: "KEEP" as const,
+            condition: { versionNamePrefixes: pinned.map((d) => d.slice(0, AR_PREFIX_MAX)) },
+          },
+        ]
       : []),
     {
       id: "keep-out-of-band",

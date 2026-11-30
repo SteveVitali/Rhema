@@ -59,7 +59,10 @@ describe("imageCleanupPolicies — keep window + pins + out-of-band, then age-ga
 
   it("keeps every pinned digest by full version name", () => {
     expect(byId["keep-pinned"]?.action).toBe("KEEP");
-    expect(byId["keep-pinned"]?.condition?.versionNamePrefixes).toEqual([D("a"), D("e")]);
+    expect(byId["keep-pinned"]?.condition?.versionNamePrefixes).toEqual([
+      D("a").slice(0, 64),
+      D("e").slice(0, 64),
+    ]);
     // No tag/age qualifier — a pinned digest is kept unconditionally.
     expect(byId["keep-pinned"]?.condition?.tagState).toBeUndefined();
     expect(byId["keep-pinned"]?.condition?.olderThan).toBeUndefined();
@@ -100,5 +103,17 @@ describe("imageCleanupPolicies — keep window + pins + out-of-band, then age-ga
 
   it("policy ids are unique (the API requires it)", () => {
     expect(new Set(policies.map((p) => p.id)).size).toBe(policies.length);
+  });
+});
+
+describe("imageCleanupPolicies — the 64-char Artifact Registry prefix cap", () => {
+  it("never emits a versionNamePrefixes entry longer than 64 chars", () => {
+    const refs = ["a", "b", "c"].map((c) => ref("rhema-prod", "api", D(c)));
+    for (const p of imageCleanupPolicies("rhema-prod", refs)) {
+      for (const pre of p.condition?.versionNamePrefixes ?? []) {
+        expect(pre.length).toBeLessThanOrEqual(64);
+        expect(pre.startsWith("sha256:")).toBe(true);
+      }
+    }
   });
 });

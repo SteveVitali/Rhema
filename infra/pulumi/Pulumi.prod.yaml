@@ -66,8 +66,6 @@ config:
     secure: AAABAKPQMgDtR9sB/uU6oTTkn0dfCA0mEek2B5tS+goIkzAEr3W8ZaUqSZ3gbLfMJkj/mrPnbGwDblYTuuGSSbzirgLf3hRDlOMkRPQCU8U1pJVJy/vbg5g3IydsGNhNA9munaBIaD8nFFAAH54ScMwBMw==
   rhema:proxyDatabaseUrl:
     secure: AAABAC6YMHHH5eT/zHnfGdqzfZFXw9L+EsEOMfWmVeXc5DFhWYtI2prkLsiWgTu3gZ7DCs7rE0uS6pVkrUrbG81QuzQx3jJ76BG4LlAuA8TwSIuKCsFHqosmlUXdIsPIIfuYnNa6xr2HDjI8Ia+JvkHU8g==
-  rhema:redisUrl:
-    secure: AAABAJUM34u/xy00JC36/XGUbeppQFXmiVUwMn36aV/Zw5uRZ0FCgObXVhXyfeLXGbUHbzEQiqn1iA==
   # STB.1 full-chain refresh (build rhema:p1final, Cloud Build 30d48852, 2026-09-25): ALL NINE
   # images rebuilt on chain-tip 4fcf03e (stevevitali/p1-22-launch-checks — the pre-merge deploy the
   # operator authorized; carries the whole P1.01–P1.22 tree). New wiring this set lands: collab
@@ -413,7 +411,7 @@ config:
   # _GIT_SHA=bf5650ea718f6b2aee1b4ab2ba390e3445ebf989) — 317 SSE abort-race fix
   # (F-R6FIX.45-2) + 318 claim_ledger_closed placeholder-note hole (F-R6FIX.45-1)
   # + 316 dossier-desk harness arms. No migrations in the payload.
-  rhema:serviceImages: '{"api":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/api@sha256:76f962e8b136fac06a1ceb7be0bb6ae41efd4bbb7dd92cf6f17ddeb117eb6f51","web":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/web@sha256:c848ccbc44228bc828adc349cb836857c982a606d1532d72e116fdf07ed5b72c","worker":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/worker@sha256:a1e0885eb2c60564c2381bb1bbdc99743c20ff1fb5c886ae59e700776b6f32d0","fetcher":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/fetcher@sha256:e1259c496566cfd734b8b4e858c86c8b7b6623151d2cf800d8953360081786f2","convert":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/convert@sha256:94110524cc7b46240528d69879e65d974d0532f6cd323882a0e4a2c203723ee5","export":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/export@sha256:b2dd66bf51f0e4bacaef52bc7c92142a174b77ea75e17452f28b566ad3bf4a72","collab":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/collab@sha256:b161abde6e232d2148cbf190d492258e9d79825f2ed08885d4f329f19e5b709f","turbo-cache":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/turbo-cache@sha256:dddbd18ffe9caced01b637e9a282bb11499bad4935ad18f61af443f65ff326a2"}'
+  rhema:serviceImages: '{"api":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/api@sha256:11248698ff2b58170b15421b368dad234b33b4fd4213dc1ac701884a5783a921","web":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/web@sha256:24c44c8fa7b90cf25139c80f33341b91d54a7c0ea80973d9cb4f56bd8dd3c06e","worker":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/worker@sha256:92d9ed3297fad3f3101ebd71982eb07978c4ead1f43feca2c6b06eebcb2e01e9","fetcher":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/fetcher@sha256:8dcfa5001ad1e14375d50a45850a55fd9a1535c5337243b6e34d8607bc888789","convert":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/convert@sha256:55477d259c0035c036f4dea77b862a10c3c1c7d79e5fc4271f7b6406bb7c5085","export":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/export@sha256:56771ad4333eb5b0ab190ebd94c7ac9dd494f88e001d3ce4b52dc12ab32c12c9","collab":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/collab@sha256:b847e3eab384d2a60c32eefa2a3ab89ea13d80af2f2706bad23a8599d68d2e23","turbo-cache":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/turbo-cache@sha256:0c6e4cd91629a40e553587be8310b2da8aca29c4c4fa3922761d786c9301262f"}'
   # SEC.3 (build sec3-73718cd, Cloud Build 90a36278, 2026-10-03, SHA 73718cd): the distroless
   # run-task image — no shell/pkg manager, static setpriv/unshare/mount/dumb-init, pure-argv
   # ENTRYPOINT (dumb-init → setpriv ambient caps → node harness-main), TS scoped-runner. Third
@@ -456,7 +454,7 @@ config:
   # contents assert passed).
   # 2026-11-24 — r6dep7-deploy: run-task re-pinned to the bf5650ea tip build
   # (145bea91 — the vendored-SDK context assert + in-build contents assert passed).
-  rhema:runTaskImageDigest: us-central1-docker.pkg.dev/rhema-507501/rhema-prod/run-task@sha256:e93b576c72118369973308e1a7859e5f90445837f9bd37af8768ab125c7a6120
+  rhema:runTaskImageDigest: us-central1-docker.pkg.dev/rhema-507501/rhema-prod/run-task@sha256:75d8b9680f44d011c7dc563ff72d8c4bc92f5632964fe265665661f054296cfd
   # SEC.3 — the run-task pod's appArmorProfile: Localhost + the `rhema-run-task` profile (loaded on
   # every sandbox node by the apparmor-loader DaemonSet). Rollback = flip the type back to the prior
   # posture + re-pin the prior digest — config only, no code revert.
@@ -481,7 +479,7 @@ config:
   # 2026-11-09 — r7deploy-composed: egress-proxy re-pinned to the ee40639d tip build (4e7ae7f5).
   # 2026-11-15 — r7deploy-main: egress-proxy re-pinned to the ebfd33f2 tip build (ddc437fa).
   # 2026-11-16 — r6fix12-deploy: egress-proxy re-pinned to the 040e36a9 tip build (9acde02a).
-  rhema:proxyImage: us-central1-docker.pkg.dev/rhema-507501/rhema-prod/egress-proxy@sha256:8a295857fc44c67e4d584a787aac644c03c1f4f4d7bb069bf7023797d0aab391
+  rhema:proxyImage: us-central1-docker.pkg.dev/rhema-507501/rhema-prod/egress-proxy@sha256:10312325c4b714a99f5b3f80390dc8e8c6134db59d01406021b5816be022c88a
   # 2026-10-24 — R6INF.2 (ADR-122) up B: repoint consumers to the ILB VIP (proxyVipAddress output);
   # the direct 10.8.16.4 path stays live for in-flight pods until the post-soak cleanup update.
   # (was: rhema:proxyBaseUrl: http://10.8.16.7:8443)
@@ -494,4 +492,7 @@ config:
     secure: AAABAJ1t1HjBSbMzJCZnCQPpD4e0hd6T8+8fIfLvvGjIMoBG/Kxm+aorm0D0aAmdMQBuh8rk5L4a7kzhwXwNI4ABPmiXHJiOd0aT71z2be2GoJPc/uPLC3BYeSS7vBJ8ITkokx86TlS4DOU46n/wkvQ4AuMTUW7+RU8B
   rhema:opsAlertWebhookUrl:
     secure: AAABAMmONveVm5n8rBbtmg50NY9ZfH6gTA9Wi9ZRPma6tjw51OY5KP2dFD7au+QSL+cUQkEDpU3mCPDAhHezzS/uRENXjPdHdRNLyKCBbqOyniAmuB0SC9LdqUYro4CGrqEewA==
-  rhema:gitSha: bf5650ea718f6b2aee1b4ab2ba390e3445ebf989
+  rhema:gitSha: 9669f2e6da2273b08daba711687cdaa047e02756
+  rhema:opsAlertEmail:
+    secure: AAABAHuok7VGEJDxNccmO0GEDXLPQC30Y1eyX3KQqXCrG4nVCUNISf4GumOwP4ICHTEn4s5Qwg==
+  rhema:protocolsVersion: 0.4.0+07b1ad37ddaaa6f4
