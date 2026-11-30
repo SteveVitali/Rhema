@@ -878,6 +878,17 @@ export function createCompute(args: ComputeArgs): Compute {
             },
             ...(isWorker
               ? {
+                  // D-COST.1-3 (a) — the worker's health port now binds at the END of init (deliberate:
+                  // an answered probe ends `startupCpuBoost` — and on the request-billed right-size
+                  // candidate ends CPU allocation outright). Pin the startup-probe budget explicitly so
+                  // the delayed readiness can never out-run a platform-default window: 5s × 60 = ~5 min
+                  // of `starting` before the platform restarts the container.
+                  startupProbe: {
+                    tcpSocket: { port: 8080 },
+                    periodSeconds: 5,
+                    timeoutSeconds: 4,
+                    failureThreshold: 60,
+                  },
                   envs: [
                     ...workerEnvs,
                     // OPS.1 — the api's internal URL + the proxy base URL: on prod these come from

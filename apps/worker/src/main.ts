@@ -170,15 +170,20 @@ export async function startWorker(): Promise<void> {
 
   // Cloud Run runs this worker as an always-on service (min-instances=1) and health-probes $PORT at startup;
   // a pg-boss consumer otherwise opens no port and the deploy's startup probe fails. A tiny always-200 server
-  // answers the probe (the worker serves no HTTP of its own). Opened before the slower secret/DB/pg-boss init
-  // so the port is listening well within the probe window.
+  // answers the probe (the worker serves no HTTP of its own). The port binds at the END of init, NOT up front
+  // (D-COST.1-3 (a) / the R6SOAK.1 RED): an answered probe ends `startupCpuBoost` — and on the request-billed
+  // right-size candidate ends CPU ALLOCATION entirely (request billing gives CPU only during startup,
+  // requests, and shutdown). Binding first dropped every later init step (secrets, pg-boss start, the eager
+  // k8s import) onto the throttled baseline — the cold-start `pg-boss connect timeout → exit(1)` the soak
+  // reproduced. While the port stays unbound the instance remains `starting`, so the ~2x boost covers the
+  // whole init below; the container-level `startupProbe` failure budget (compute.ts) bounds how long that
+  // can take. Readiness now means "consumers registered", which is also the truthful rollout signal.
   const health = http.createServer((_req, res) => {
     res.writeHead(200, { "content-type": "text/plain" });
     res.end("ok");
   });
-  health.listen(Number(process.env.PORT ?? 8080));
 
-  console.log("[worker] startup: health server listening; constructing deps");
+  console.log("[worker] startup: constructing deps (health port binds when ready)");
   // Long-lived DB connections over Cloud Run Direct-VPC egress → the AlloyDB PSA path get SILENTLY DROPPED when
   // idle (a NAT/idle connection lifetime), surfacing as pg-boss "Connection terminated due to connection timeout"
   // on every poll and starving run provisioning (diagnosed live — the api's short per-request queries are
@@ -562,7 +567,24 @@ export async function startWorker(): Promise<void> {
     throw lastErr;
   };
 
-  console.log("[worker] startup: launcher built; starting pg-boss");
+  // EAGER launcher warm (D-COST.1-3 (a) / R6SOAK.1): pay the event-loop-blocking `@kubernetes/client-node`
+  // import HERE, before `boss.start()` — there is no pg-boss poller or consumer to starve yet, and the
+  // delayed health bind keeps the instance `starting` (boosted CPU) for the whole block. The P0.15h eager
+  // attempt ran AFTER the poller was live — that ordering, not eagerness itself, was the starvation — and
+  // the lazy alternative wedges on the throttled candidate (a blocking import outlives `expire_seconds`
+  // AND the `withTimeout` race, whose timer can't fire while the loop is stalled). Non-fatal on failure:
+  // the lazy path + its timeouts/retries still covers the first launch.
+  try {
+    await ensureLauncher();
+    console.log("[worker] startup: GKE launcher warmed (k8s client imported)");
+  } catch (err) {
+    console.error(
+      "[worker] startup: launcher warm failed — lazy path will retry at first launch:",
+      errorLogValue(err),
+    );
+  }
+
+  console.log("[worker] startup: starting pg-boss");
   await retryStartup("boss.start", () => boss.start());
   console.log("[worker] startup: pg-boss started; creating queues");
   for (const name of [
@@ -1074,6 +1096,13 @@ export async function startWorker(): Promise<void> {
   });
 
   console.log("[worker] run-lifecycle consumers + crons registered");
+
+  // The health port binds LAST (see the top-of-init comment): until this listen succeeds the startup
+  // probe stays unanswered, the instance stays `starting`, and the CPU boost keeps covering init —
+  // including the eager k8s import above. Binding earlier is what let the throttled candidate starve
+  // mid-init (R6SOAK.1's `pg-boss connect timeout → exit(1)`).
+  health.listen(Number(process.env.PORT ?? 8080));
+  console.log("[worker] startup: ready — health port bound, consumers live");
 }
 
 // Run when invoked as the container entrypoint (`node dist/main.js`), not when imported.
