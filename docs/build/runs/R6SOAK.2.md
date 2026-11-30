@@ -81,3 +81,16 @@ crash/hang class at any size. A cheaper worker now needs a different axis (e.g. 
 
 `docs/build/reports/2026-11-30_R6SOAK.2/` (`worker-soak.json`, `soak-report.md`); live evidence in
 the pg-boss job ledger, GKE `runs` pods, and worker revision logs.
+
+## Teardown
+
+`preview-stack.mjs destroy` removed all 218 resources across three runs. The final run blocked on
+Cloud Run's Direct-VPC-egress `serverless-ipv4-cloudrun-*` address reservations, which GCP releases
+asynchronously and which hold the private subnetwork (first released ~70 min after the services
+deleted, the second ~135 min); no user-facing delete exists for them — teardowns should expect a
+poll-and-retry tail on the subnetwork/network pair. Post-destroy orphan sweep was zero across every
+class (networks, subnetworks, addresses, firewalls — including the manually-created
+`rhema-pr-442-iap-ssh` rule deleted during teardown — instances, routes, proxies, certs, Cloud Run
+services/jobs, GKE, Redis, AlloyDB, secrets, AR repos, service accounts, DNS zones, buckets,
+monitoring policies). `preview-stack.mjs rm pr-442` removed the stack; `Pulumi.pr-442.yaml` stays
+committed as the config-of-record per convention.
