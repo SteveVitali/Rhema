@@ -1,6 +1,6 @@
 // Data plane: the stage's managed Postgres (AlloyDB on dev/previews; Cloud SQL on prod — amended
-// 2026-09-17), the isolated + versioned GCS buckets with the §13.3 retention lifecycle, and
-// Memorystore Redis. All sized from the pure stage config so the deployed shape matches
+// 2026-09-17) and the isolated + versioned GCS buckets with the §13.3 retention lifecycle. (Memorystore
+// Redis was retired by 342_R7REDIS.1 / ADR-139 — its four consumers live in Postgres.) All sized from the pure stage config so the deployed shape matches
 // what `stages.test.ts` asserts.
 
 import * as gcp from "@pulumi/gcp";
@@ -42,7 +42,6 @@ export interface Data {
   cloudSqlDatabase?: gcp.sql.Database;
   cloudSqlUser?: gcp.sql.User;
   buckets: Record<string, gcp.storage.Bucket>;
-  redis: gcp.redis.Instance;
   /** The Postgres private IP — what the operator's DATABASE_URLs + the migrate/seed runner point at. */
   databaseHost: pulumi.Output<string>;
 }
@@ -250,18 +249,11 @@ export function createData(args: DataArgs): Data {
     });
   }
 
-  // --- Memorystore Redis: pub/sub fan-out for run events + Yjs presence scaling. Prod uses the
-  // smallest BASIC tier (amended 2026-09-17 — the ~$50/mo budget; Redis is fan-out/presence, not the
-  // system of record, so a single-node tier is an acceptable HA trade. STANDARD_HA is the lever if
-  // prod outgrows it.) ---
-  const redis = new gcp.redis.Instance(name("redis"), {
-    tier: "BASIC",
-    memorySizeGb: 1,
-    region,
-    authorizedNetwork: network.network.id,
-    connectMode: "PRIVATE_SERVICE_ACCESS",
-    redisVersion: "REDIS_7_0",
-  }, { dependsOn: [network.psaConnection] });
+  // --- Memorystore Redis: RETIRED (342_R7REDIS.1; ADR-139; operator ruling 2026-11-29 on D-COST.1-3 (d)).
+  // Heartbeats, throttle buckets and the import first-seen stamp are Postgres tables (migration 0066);
+  // the run-event wakeup is LISTEN/NOTIFY. Removing the resource deletes the instance on the next
+  // `pulumi up` — the PR body carries the required rollout order. The PSA range/connection stays: the
+  // stage's managed Postgres allocates its private IP from it. ---
 
   return {
     alloydbCluster,
@@ -270,7 +262,6 @@ export function createData(args: DataArgs): Data {
     cloudSqlDatabase,
     cloudSqlUser,
     buckets,
-    redis,
     databaseHost,
   };
 }

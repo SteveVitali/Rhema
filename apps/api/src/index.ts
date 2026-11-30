@@ -53,7 +53,7 @@ import type { ContentStore, RestoreBlobStore } from "@rhema/mirror";
 
 // api — Hono REST + SSE. P0.08 adds run creation + the internal run API (run-routes.ts); P0.08b adds the
 // viewer-facing run-event SSE route (sse-routes.ts). Both mount when the orchestrator deps are supplied. The
-// live deps (a pg pool, Redis heartbeats/subscriber, the pg-boss queue, the JWT service) are constructed at
+// live deps (a pg pool, the Postgres heartbeat store + LISTEN/NOTIFY subscriber, the pg-boss queue, the JWT service) are constructed at
 // deploy; the route layer is fully unit-testable with injected deps.
 
 export { createAuth } from "./auth.js";

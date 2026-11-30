@@ -146,7 +146,7 @@ import { CLIENT_ENTRIES } from "../client-entries.mjs";
 // (REQ-BETA-19 amended 2026-09-16): `invite` — no code ⇒ no auth request is ever made; `open` — self-serve
 // signup, a supplied code still validated. Account admission itself is the api's `POST /signup` (throttled
 // per IP + email; invite consume happens there at creation); SEC.2 moved the magic-link SEND throttle to
-// the api too (the shared Redis store + `hooks.before` on `/api/auth/sign-in/magic-link` — a direct caller
+// the api too (the shared Postgres throttle store + `hooks.before` on `/api/auth/sign-in/magic-link` — a direct caller
 // can't bypass it), so the web's old per-instance limiter is RETIRED: a refusal arrives as the api's
 // 429/`rate_limited` and renders the same copy (ADR-041). The live Better Auth session/OAuth binding is
 // D-P0.01-3 (deploy) — injected via `session` / `beginAuth` so the shell is fully unit-testable offline.

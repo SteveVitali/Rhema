@@ -21,6 +21,7 @@ import {
   type UserContentSigner,
   errorSummary,
 } from "@rhema/contracts";
+import type { SqlClient } from "@rhema/orchestrator";
 import { fetchGceMetadataAccessToken } from "./k8s-launcher.js";
 
 // ---------------------------------------------------------------------------
@@ -729,16 +730,6 @@ export function createConvertServicePreview(args: ConvertServiceArgs): {
 // The import-preview latency clock (ONB.1 — `import_preview_p95_s`, REQ-ARCH-34)
 // ---------------------------------------------------------------------------
 
-/**
- * The slice of ioredis the tracker needs — `set` with NX+EX for the first-seen stamp, `get`/`del`.
- * Structural so tests fake it in memory.
- */
-export interface ImportPreviewClock {
-  set(key: string, value: string, ...args: unknown[]): Promise<unknown>;
-  get(key: string): Promise<string | null>;
-  del(key: string): Promise<unknown>;
-}
-
 export interface ImportPreviewTiming {
   /**
    * Record the first-seen epoch ms for a quarantine key (idempotent — an existing stamp wins).
@@ -752,32 +743,42 @@ export interface ImportPreviewTiming {
   release(quarantineKey: string): Promise<void>;
 }
 
+/** How long a first-seen stamp stays authoritative (the `converting/` marker's 15-minute window). */
+export const IMPORT_PREVIEW_STAMP_TTL_MS = 15 * 60_000;
+
 /**
- * The Redis-backed presign→preview-ready clock (ONB.1). `SET rhema:ipr:<key> <epochMs> NX EX 900`
- * makes the FIRST sight of a key durable across api instances + the pending-poll hops (an
- * in-memory map would lose the stamp on a retry landing on another instance); the 15-minute TTL
- * matches the `converting/` marker's — a stamp that outlives its upload is reaped by Redis.
+ * The presign→preview-ready clock (ONB.1; 342_R7REDIS.1 / ADR-139 — was `SET rhema:ipr:<key> NX EX 900` in
+ * Redis). The `import_preview_stamps` row (migration 0066) makes the FIRST sight of a key durable across api
+ * instances + the pending-poll hops (an in-memory map would lose the stamp on a retry landing on another
+ * instance). `claim` is one upsert: an existing stamp younger than 15 minutes wins and is returned; an
+ * older one (an upload that outlived its window) is replaced, exactly the NX+EX semantics. The worker's daily
+ * retention sweep removes stamps a ready sample never released.
  */
 export function createImportPreviewTracker(
-  redis: ImportPreviewClock,
+  db: SqlClient,
   now: () => number = Date.now,
 ): ImportPreviewTiming {
-  const key = (qk: string) => `rhema:ipr:${qk}`;
   return {
     async claim(quarantineKey) {
       try {
-        const stamp = String(now());
-        const res = await redis.set(key(quarantineKey), stamp, "EX", 900, "NX");
-        if (res === "OK" || res === true) return Number(stamp);
-        const existing = await redis.get(key(quarantineKey));
-        const n = existing != null ? Number(existing) : NaN;
-        return Number.isFinite(n) ? n : Number(stamp);
+        const res = await db.query(
+          `insert into import_preview_stamps as s (quarantine_key, first_seen_ms) values ($1, $2::bigint)
+           on conflict (quarantine_key) do update
+              set first_seen_ms = case when s.first_seen_ms <= excluded.first_seen_ms - $3::bigint
+                                       then excluded.first_seen_ms else s.first_seen_ms end
+           returning first_seen_ms`,
+          [quarantineKey, Math.round(now()), IMPORT_PREVIEW_STAMP_TTL_MS],
+        );
+        const stamp = Number((res.rows[0] as { first_seen_ms: number | string } | undefined)?.first_seen_ms);
+        return Number.isFinite(stamp) ? stamp : null;
       } catch {
         return null;
       }
     },
     async release(quarantineKey) {
-      await redis.del(key(quarantineKey)).catch(() => undefined);
+      await db
+        .query("delete from import_preview_stamps where quarantine_key = $1", [quarantineKey])
+        .catch(() => undefined);
     },
   };
 }

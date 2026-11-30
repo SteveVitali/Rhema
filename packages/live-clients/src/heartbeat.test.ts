@@ -1,156 +1,163 @@
-import { describe, it, expect } from "vitest";
-import { HEARTBEAT_STALE_MS, HEARTBEAT_TTL_MS, type HeartbeatRecord } from "@rhema/orchestrator";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { HEARTBEAT_STALE_MS, RUN_JOBS, reap } from "@rhema/orchestrator";
 import {
-  RedisHeartbeatStore,
-  heartbeatKey,
-  encodeHeartbeat,
-  decodeHeartbeat,
-  HEARTBEAT_INDEX_KEY,
-  type RedisLike,
-} from "./heartbeat.js";
+  createOrchestratorTestDb,
+  makeDeps,
+  seedProject,
+  seedRun,
+  type OrchestratorTestDb,
+} from "@rhema/orchestrator/testing";
+import { PgHeartbeatStore } from "./heartbeat.js";
 
-/** A minimal in-memory Redis (string KV + one set + TTL bookkeeping) that satisfies `RedisLike`. */
-class FakeRedis implements RedisLike {
-  readonly kv = new Map<string, string>();
-  readonly ttl = new Map<string, number>(); // seconds, for assertions
-  readonly sets = new Map<string, Set<string>>();
+// 342_R7REDIS.1 (ADR-139) — the Postgres heartbeat store over the REAL migrated schema (PGlite applies
+// every migration, 0066 included). `db.client` is the system seam (the bootstrap superuser), which is
+// what prod binds the store to: the api's and the worker's SYSTEM pools.
 
-  get(key: string): Promise<string | null> {
-    return Promise.resolve(this.kv.get(key) ?? null);
-  }
-  set(key: string, value: string, mode: "EX" | "KEEPTTL", ttlSeconds?: number): Promise<unknown> {
-    this.kv.set(key, value);
-    if (mode === "EX" && ttlSeconds != null) this.ttl.set(key, ttlSeconds);
-    // KEEPTTL leaves this.ttl untouched (the point of the flag).
-    return Promise.resolve("OK");
-  }
-  del(...keys: string[]): Promise<number> {
-    let n = 0;
-    for (const k of keys) {
-      if (this.kv.delete(k)) n++;
-      this.ttl.delete(k);
-    }
-    return Promise.resolve(n);
-  }
-  sadd(key: string, ...members: string[]): Promise<number> {
-    const s = this.sets.get(key) ?? new Set<string>();
-    this.sets.set(key, s);
-    let n = 0;
-    for (const m of members) {
-      if (!s.has(m)) {
-        s.add(m);
-        n++;
-      }
-    }
-    return Promise.resolve(n);
-  }
-  srem(key: string, ...members: string[]): Promise<number> {
-    const s = this.sets.get(key);
-    let n = 0;
-    if (s) for (const m of members) if (s.delete(m)) n++;
-    return Promise.resolve(n);
-  }
-  smembers(key: string): Promise<string[]> {
-    return Promise.resolve([...(this.sets.get(key) ?? [])]);
-  }
-  mget(...keys: string[]): Promise<(string | null)[]> {
-    return Promise.resolve(keys.map((k) => this.kv.get(k) ?? null));
-  }
-  /** test helper: simulate a key TTL expiry (drop the value but leave the index entry dangling). */
-  expire(key: string): void {
-    this.kv.delete(key);
-  }
-}
+let db: OrchestratorTestDb;
+let store: PgHeartbeatStore;
+const T0 = new Date("2026-11-29T12:00:00.000Z");
 
-const rec = (over: Partial<HeartbeatRecord> = {}): Omit<HeartbeatRecord, "cancelRequested"> => ({
-  runId: over.runId ?? "run_1",
-  attempt: over.attempt ?? 1,
-  workspaceId: over.workspaceId ?? "ws_1",
-  at: over.at ?? new Date("2026-09-03T00:00:00Z"),
+beforeEach(async () => {
+  db = await createOrchestratorTestDb();
+  store = new PgHeartbeatStore(db.client);
 });
+afterEach(() => db.close());
 
-describe("heartbeat encode/decode", () => {
-  it("round-trips a record (at as epoch ms)", () => {
-    const r: HeartbeatRecord = { ...rec(), cancelRequested: true };
-    expect(decodeHeartbeat(encodeHeartbeat(r))).toEqual(r);
-  });
-  it("returns null for absent or malformed values", () => {
-    expect(decodeHeartbeat(null)).toBeNull();
-    expect(decodeHeartbeat("not json")).toBeNull();
-    expect(decodeHeartbeat(JSON.stringify({ nope: true }))).toBeNull();
-  });
-  it("keys by run id", () => {
-    expect(heartbeatKey("run_x")).toBe("hb:run_x");
-  });
-});
+const beat = (runId: string, at: Date, attempt = 1, extra: { cancelRequested?: boolean } = {}) =>
+  store.beat({ runId, attempt, workspaceId: "ws_1", at, ...extra });
 
-describe("RedisHeartbeatStore", () => {
-  it("beat SETEXes the key with a TTL and indexes the run", async () => {
-    const redis = new FakeRedis();
-    const store = new RedisHeartbeatStore(redis);
-    await store.beat(rec());
-    expect(await store.get("run_1")).toMatchObject({ runId: "run_1", attempt: 1, cancelRequested: false });
-    // TTL must exceed the stale window — a crashed task's key has to SURVIVE becoming stale or the
-    // reaper's `listStale` can never see it (PRB.16 live finding).
-    expect(redis.ttl.get("hb:run_1")).toBe(HEARTBEAT_TTL_MS / 1000);
-    expect(HEARTBEAT_TTL_MS).toBeGreaterThan(HEARTBEAT_STALE_MS);
-    expect(await redis.smembers(HEARTBEAT_INDEX_KEY)).toContain("run_1");
+describe("PgHeartbeatStore (run_heartbeats, 0066)", () => {
+  it("beat → get round-trips every field (the timestamp to the millisecond)", async () => {
+    const at = new Date("2026-11-29T12:00:00.123Z");
+    await beat("run_1", at, 3);
+    expect(await store.get("run_1")).toEqual({
+      runId: "run_1",
+      attempt: 3,
+      workspaceId: "ws_1",
+      at,
+      cancelRequested: false,
+    });
+    expect(await store.get("missing")).toBeNull();
   });
 
-  it("preserves a pending cancel across a beat", async () => {
-    const redis = new FakeRedis();
-    const store = new RedisHeartbeatStore(redis);
-    await store.beat(rec());
+  it("a later beat overwrites attempt + time in place (one row per run)", async () => {
+    await beat("run_1", T0, 1);
+    await beat("run_1", new Date(T0.getTime() + 20_000), 2);
+    const rows = (await db.client.query("select attempt from run_heartbeats where run_id = 'run_1'", [])).rows;
+    expect(rows).toEqual([{ attempt: 2 }]);
+    expect((await store.get("run_1"))?.at).toEqual(new Date(T0.getTime() + 20_000));
+  });
+
+  it("a beat keeps a pending cancel (the task's beat must not erase a Stop it has not read)", async () => {
+    await beat("run_1", T0);
     await store.requestCancel("run_1");
-    expect((await store.get("run_1"))?.cancelRequested).toBe(true);
-    // the task beats again WITHOUT clearing the flag it has not yet seen.
-    await store.beat({ ...rec(), at: new Date("2026-09-03T00:00:20Z") });
+    await beat("run_1", new Date(T0.getTime() + 20_000));
     expect((await store.get("run_1"))?.cancelRequested).toBe(true);
   });
 
-  it("requestCancel uses KEEPTTL (does not extend the staleness window)", async () => {
-    const redis = new FakeRedis();
-    const store = new RedisHeartbeatStore(redis);
-    await store.beat(rec());
-    redis.ttl.set("hb:run_1", 42); // pretend some TTL elapsed
-    await store.requestCancel("run_1");
-    expect(redis.ttl.get("hb:run_1")).toBe(42); // unchanged
+  it("an explicit cancelRequested on the beat wins over the stored flag", async () => {
+    await beat("run_1", T0, 1, { cancelRequested: true });
+    expect((await store.get("run_1"))?.cancelRequested).toBe(true);
+    await beat("run_1", T0, 1, { cancelRequested: false });
+    expect((await store.get("run_1"))?.cancelRequested).toBe(false);
   });
 
-  it("requestCancel is a no-op when there is no live heartbeat", async () => {
-    const redis = new FakeRedis();
-    const store = new RedisHeartbeatStore(redis);
+  it("requestCancel without a live heartbeat is a no-op (no row is created)", async () => {
     await store.requestCancel("ghost");
     expect(await store.get("ghost")).toBeNull();
   });
 
-  it("clear drops the key and de-indexes the run", async () => {
-    const redis = new FakeRedis();
-    const store = new RedisHeartbeatStore(redis);
-    await store.beat(rec());
+  it("requestCancel does not move beat_at (the staleness window is not extended)", async () => {
+    await beat("run_1", T0);
+    await store.requestCancel("run_1");
+    expect((await store.get("run_1"))?.at).toEqual(T0);
+  });
+
+  it("clear removes the row", async () => {
+    await beat("run_1", T0);
     await store.clear("run_1");
     expect(await store.get("run_1")).toBeNull();
-    expect(await redis.smembers(HEARTBEAT_INDEX_KEY)).not.toContain("run_1");
+    await store.clear("run_1"); // idempotent
   });
 
-  it("listStale returns only records older than the cutoff", async () => {
-    const redis = new FakeRedis();
-    const store = new RedisHeartbeatStore(redis);
-    const now = new Date("2026-09-03T01:00:00Z");
-    await store.beat(rec({ runId: "fresh", at: new Date(now.getTime() - 1000) }));
-    await store.beat(rec({ runId: "stale", at: new Date(now.getTime() - HEARTBEAT_STALE_MS - 1000) }));
+  it("listStale returns exactly the rows older than the cutoff, oldest first", async () => {
+    const now = new Date(T0.getTime() + 10 * 60_000);
+    await beat("fresh", new Date(now.getTime() - 20_000));
+    await beat("edge", new Date(now.getTime() - HEARTBEAT_STALE_MS)); // == cutoff → not stale (strict <)
+    await beat("stale", new Date(now.getTime() - 4 * 60_000));
+    await beat("older", new Date(now.getTime() - 5 * 60_000));
     const stale = await store.listStale(now, HEARTBEAT_STALE_MS);
-    expect(stale.map((r) => r.runId)).toEqual(["stale"]);
+    expect(stale.map((r) => r.runId)).toEqual(["older", "stale"]);
   });
 
-  it("listStale prunes dangling index entries whose key expired", async () => {
-    const redis = new FakeRedis();
-    const store = new RedisHeartbeatStore(redis);
-    const now = new Date("2026-09-03T01:00:00Z");
-    await store.beat(rec({ runId: "gone", at: new Date(now.getTime() - 5000) }));
-    redis.expire("hb:gone"); // key aged out, index still holds "gone"
-    const stale = await store.listStale(now, HEARTBEAT_STALE_MS);
-    expect(stale).toEqual([]);
-    expect(await redis.smembers(HEARTBEAT_INDEX_KEY)).not.toContain("gone");
+  it("a row older than the retired 15-min Redis TTL is STILL listed (no silent loss of an orphan)", async () => {
+    const now = new Date(T0.getTime() + 60 * 60_000);
+    await beat("ancient", T0); // an hour old — the Redis key would have evaporated at 15 min
+    expect((await store.listStale(now, HEARTBEAT_STALE_MS)).map((r) => r.runId)).toEqual(["ancient"]);
+  });
+
+  it("the user-serving role is denied the table (system tier — the census pins it `-`)", async () => {
+    await expect(
+      db.txRunner.run("ws_1", (tx) => tx.query("select run_id from run_heartbeats", [])),
+    ).rejects.toThrow(/permission denied/i);
+  });
+});
+
+describe("the reaper over the Postgres store (§12.4; the no-fallback consumer)", () => {
+  let seed: Awaited<ReturnType<typeof seedProject>>;
+  const runRow = async (runId: string) =>
+    (
+      await db.txRunner.run(seed.workspaceId, (tx) =>
+        tx.query("select state, current_attempt from runs where id = $1", [runId]),
+      )
+    ).rows[0] as { state: string; current_attempt: number };
+
+  beforeEach(async () => {
+    seed = await seedProject(db);
+    await seedRun(db, { runId: "run_dead", workspaceId: seed.workspaceId, projectId: seed.projectId, state: "running", currentAttempt: 1 });
+    await seedRun(db, { runId: "run_live", workspaceId: seed.workspaceId, projectId: seed.projectId, state: "running", currentAttempt: 1 });
+  });
+
+  it("a stale beat is orphaned + re-enqueued; a fresh beat is untouched; the reaped row is cleared", async () => {
+    const deps = { ...makeDeps(db), heartbeats: store };
+    const now = deps.clock.now();
+    await store.beat({ runId: "run_dead", attempt: 1, workspaceId: seed.workspaceId, at: new Date(now.getTime() - 4 * 60_000) });
+    await store.beat({ runId: "run_live", attempt: 1, workspaceId: seed.workspaceId, at: new Date(now.getTime() - 20_000) });
+
+    expect(await reap(deps)).toEqual([{ runId: "run_dead", action: "reenqueued", attempt: 2 }]);
+    expect(await runRow("run_dead")).toEqual({ state: "queued", current_attempt: 2 });
+    expect(await runRow("run_live")).toEqual({ state: "running", current_attempt: 1 });
+    expect(deps.queue.ofName(RUN_JOBS.resume).map((j) => j.singletonKey)).toEqual(["run_dead"]);
+    expect(await store.get("run_dead")).toBeNull();
+    expect(await store.get("run_live")).not.toBeNull();
+    // a second pass is quiet — nothing is reaped twice.
+    expect(await reap(deps)).toEqual([]);
+  });
+
+  it("a stale row for a run that already went terminal is skipped and cleared (self-healing)", async () => {
+    const deps = { ...makeDeps(db), heartbeats: store };
+    await db.txRunner.run(seed.workspaceId, (tx) =>
+      tx.query("update runs set state = 'completed' where id = 'run_dead'", []),
+    );
+    await store.beat({
+      runId: "run_dead",
+      attempt: 1,
+      workspaceId: seed.workspaceId,
+      at: new Date(deps.clock.now().getTime() - 30 * 60_000),
+    });
+    expect(await reap(deps)).toEqual([{ runId: "run_dead", action: "skipped", reason: "state completed" }]);
+    expect(await store.get("run_dead")).toBeNull();
+  });
+
+  it("a stale row for a run that no longer exists is skipped and cleared", async () => {
+    const deps = { ...makeDeps(db), heartbeats: store };
+    await store.beat({
+      runId: "run_purged",
+      attempt: 1,
+      workspaceId: seed.workspaceId,
+      at: new Date(deps.clock.now().getTime() - 4 * 60_000),
+    });
+    expect(await reap(deps)).toEqual([{ runId: "run_purged", action: "skipped", reason: "not_found" }]);
+    expect(await store.get("run_purged")).toBeNull();
   });
 });

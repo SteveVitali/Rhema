@@ -74,6 +74,45 @@ describe("PgPoolTxRunner — deferred event wakes (D-SLO.1-6 lever 2)", () => {
     expect(log.indexOf("commit")).toBeLessThan(log.indexOf("publish:run1:1"));
   });
 
+  it("drains only after the tx connection is released — a pool of ONE cannot deadlock on its wakeup", async () => {
+    // A capacity-1 pool: connect() waits until the single connection is released. The publisher (like
+    // PgRunEventBus's pg_notify) checks a connection out of the SAME pool, so draining while the tx still
+    // held its connection would wait forever.
+    let free = true;
+    const waiters: (() => void)[] = [];
+    const client = {
+      query: (sql: string) =>
+        Promise.resolve({ rows: sql.includes("run_event_seq") ? [{ seq: 1 }] : [] }),
+      release: () => {
+        free = true;
+        waiters.shift()?.();
+      },
+    };
+    const acquire = (): Promise<typeof client> =>
+      free
+        ? ((free = false), Promise.resolve(client))
+        : new Promise((r) => waiters.push(() => ((free = false), r(client))));
+    const pool = { connect: acquire } as unknown as Pool;
+    const published: number[] = [];
+    const writer = new SqlEventWriter({
+      publish: async (_runId: string, s: number) => {
+        const c = await acquire();
+        published.push(s);
+        c.release();
+      },
+    });
+    const runner = new PgPoolTxRunner(pool);
+    const done = runner.run("ws_1", (tx) =>
+      writer.append(tx, { runId: "run1", type: "run.started", payload: {}, at: new Date("2026-11-29T00:00:00Z") }),
+    );
+    const outcome = await Promise.race([
+      done.then(() => "done"),
+      new Promise((r) => setTimeout(() => r("deadlock"), 1_000)),
+    ]);
+    expect(outcome).toBe("done");
+    expect(published).toEqual([1]);
+  });
+
   it("a rollback drains nothing — no wakeup for a rolled-back seq", async () => {
     const { runner, writer, log, published, event } = harness();
     await expect(

@@ -86,8 +86,10 @@ const [computeSkus, sqlSkus, redisSkus, runSkus, smSkus, gcsSkus, netSkus, arSku
 const sql = g(`sql instances list`)[0];
 const sqlTier = sql.settings.tier;
 const sqlDisk = Number(sql.settings.dataDiskSizeGb);
+// 342_R7REDIS.1 (ADR-139) — Memorystore is retired; price an instance only while one still exists
+// (the pre-apply read), so the recompute keeps working once it is gone.
 const redis = g(`redis instances list --region=${REGION}`)[0];
-const redisGb = Number(redis.memorySizeGb);
+const redisGb = redis ? Number(redis.memorySizeGb) : 0;
 const gkePools = g(`container node-pools list --cluster=rhema-prod-run-task-gke-c13cb80 --zone=us-central1-a`);
 const migTemplate = g(`compute instance-templates list`)[0];
 const migSize = g(`compute instance-groups managed list`)[0]?.size ?? 1;
@@ -124,8 +126,10 @@ lines.push({
   src: [sqlCore.sku, sqlDiskP.sku, `${sqlBak.sku} (×${sqlDisk}GB kept ≤ instance size)`],
 });
 
-const redisP = priceOf(redisSkus, { label: "Memorystore BASIC", needles: ["redis capacity basic m1", "iowa"], });
-lines.push({ service: `Memorystore BASIC ${redisGb}GB`, usdMonth: (redisP.usd ?? 0) * redisGb * HOURS, src: [redisP.sku] });
+if (redis) {
+  const redisP = priceOf(redisSkus, { label: "Memorystore BASIC", needles: ["redis capacity basic m1", "iowa"], });
+  lines.push({ service: `Memorystore BASIC ${redisGb}GB`, usdMonth: (redisP.usd ?? 0) * redisGb * HOURS, src: [redisP.sku] });
+}
 
 const e2c = priceOf(computeSkus, { label: "e2 core", needles: ["e2 instance core running in americas"], excludes: X });
 const e2r = priceOf(computeSkus, { label: "e2 ram", needles: ["e2 instance ram running in americas"], excludes: X });

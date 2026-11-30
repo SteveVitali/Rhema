@@ -61,11 +61,8 @@ const proxyDatabaseUrl = rhemaConfig.getSecret("proxyDatabaseUrl");
 // OBJECTS_BUCKET defaults to the artifacts bucket (always provisioned) so it need not be configured by hand.
 const workerDatabaseUrl = rhemaConfig.getSecret("workerDatabaseUrl");
 const workerSystemDatabaseUrl = rhemaConfig.getSecret("workerSystemDatabaseUrl");
-// PRB.15 — prod uses ONE shared `rhema:redisUrl` secret for api + worker (the dev stack predates it and
-// keeps `workerRedisUrl`); `workerRedisUrl` wins when both are set.
-const redisUrl = rhemaConfig.getSecret("redisUrl");
-const workerRedisUrl = rhemaConfig.getSecret("workerRedisUrl") ?? redisUrl;
-const apiRedisUrl = rhemaConfig.getSecret("apiRedisUrl") ?? redisUrl;
+// 342_R7REDIS.1 (ADR-139) — `rhema:redisUrl` / `workerRedisUrl` / `apiRedisUrl` are no longer read:
+// Memorystore is retired and neither service takes a REDIS_URL. (`pulumi config rm` them after the apply.)
 // The api's connections (PRB.15 prod). `rhema:appDatabaseUrl` is the canonical key (amended
 // 2026-09-17); `apiDatabaseUrl` stays readable as a fallback for stacks seeded under the old name.
 const apiDatabaseUrl = rhemaConfig.getSecret("appDatabaseUrl") ?? rhemaConfig.getSecret("apiDatabaseUrl");
@@ -482,10 +479,6 @@ const sharedStripeRef =
   stripePlan === "shared" && nonprodStripeVersion
     ? `projects/${project}/secrets/${NONPROD_STRIPE_SECRET_NAME}/versions/${nonprodStripeVersion}`
     : undefined;
-// OPS.1 — Memorystore's `redis://<host>:6379` URL carries no credential (private-IP, no AUTH), so the
-// program composes it from the instance output instead of an operator-set `rhema:redisUrl`/`workerRedisUrl`
-// secret config. The configs still win when present (prod's shared `rhema:redisUrl` is unchanged).
-const generatedRedisUrl = pulumi.interpolate`redis://${data.redis.host}:6379`;
 const compute = createCompute({
   stack,
   cfg,
@@ -518,11 +511,9 @@ const compute = createCompute({
   // worker env (all optional; OBJECTS_BUCKET defaults to the artifacts bucket).
   ...(workerDatabaseUrl ? { workerDatabaseUrl } : {}),
   ...(workerSystemDatabaseUrl ? { workerSystemDatabaseUrl } : {}),
-  workerRedisUrl: workerRedisUrl ?? generatedRedisUrl,
   // api env (PRB.15 prod) + the Resend From address.
   ...(apiDatabaseUrl ? { apiDatabaseUrl } : {}),
   ...(apiSystemDatabaseUrl ? { apiSystemDatabaseUrl } : {}),
-  apiRedisUrl: apiRedisUrl ?? generatedRedisUrl,
   ...(collabDatabaseUrl ? { collabDatabaseUrl } : {}),
   ...(emailFrom ? { emailFrom } : {}),
   ...(runTaskImageDigest ? { runTaskImageDigest } : {}),
@@ -613,7 +604,6 @@ const engineOutputs = exports as unknown as Record<string, unknown>;
 if (data.alloydbCluster) engineOutputs.alloydbCluster = data.alloydbCluster.name;
 if (data.cloudSqlInstance) engineOutputs.cloudSqlInstance = data.cloudSqlInstance.name;
 export const databaseHost = data.databaseHost;
-export const redisHost = data.redis.host;
 export const bucketNames = pulumi.all(Object.values(data.buckets).map((b) => b.name));
 export const gkeCluster = compute.gke.name;
 export const anthropicSecretId = secrets.anthropicApiKey.secretId;

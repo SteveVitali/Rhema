@@ -14,7 +14,6 @@ export interface WorkerEnv {
    * failure mode the role split removes, so the worker refuses to boot without it.
    */
   readonly systemDatabaseUrl: string;
-  readonly redisUrl: string;
   /** RS256 run-token key secret-version resource names (the worker MINTS at provision → needs both). */
   readonly runTokenPrivateKeySecret: string;
   readonly runTokenPublicKeySecret: string;
@@ -143,7 +142,6 @@ function required(name: string): string {
 export function readWorkerEnv(): WorkerEnv {
   const base: WorkerEnv = {
     databaseUrl: required("DATABASE_URL"),
-    redisUrl: required("REDIS_URL"),
     runTokenPrivateKeySecret: required("RUN_TOKEN_PRIVATE_KEY_SECRET"),
     runTokenPublicKeySecret: required("RUN_TOKEN_PUBLIC_KEY_SECRET"),
     runTaskImageDigest: required("RUN_TASK_IMAGE_DIGEST"),

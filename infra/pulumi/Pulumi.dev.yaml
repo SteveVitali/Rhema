@@ -1,7 +1,7 @@
 # Pulumi stack: dev — the shared-integration stage (OPS.1 — full-stack rewrite 2026-10-04).
 #
 # OPS.1 takes dev off the 23-resource skeleton (STB.1 run ledger §1) to the full production-parity
-# program: AlloyDB + Redis + GKE + egress-proxy MIG + the seven Cloud Run services + the in-VPC
+# program: AlloyDB + GKE + egress-proxy MIG + the seven Cloud Run services + the in-VPC
 # `migrate` Job. Two OPS.1 changes make a fresh `dev` boot with NO hand-set secret configs:
 #
 #   1. IaC-generated secrets (owned decision (c); stages.ts NONPROD_GENERATED_SECRET_IDS): the
@@ -22,8 +22,8 @@
 #   rhema:anthropic-api-key — seeded as a Secret Manager version on `rhema-dev-anthropic-api-key`
 #     (the NON-prod provider key — value never in this file or any ledger).
 #
-# NOT set (by design): no `rhema:*DatabaseUrl`, no `rhema:redisUrl` (composed off the Memorystore
-# output), no Stripe/Resend/Google-OAuth secrets (DEV_REQUIRED_SECRETS excludes them — the
+# NOT set (by design): no `rhema:*DatabaseUrl`, no `rhema:redisUrl` (Memorystore retired —
+# ADR-139), no Stripe/Resend/Google-OAuth secrets (DEV_REQUIRED_SECRETS excludes them — the
 # gated consumers fail closed with named reasons), no domains (web self-wires the api's
 # *.run.app uri; signup.mode=invite from the stage facts).
 config:

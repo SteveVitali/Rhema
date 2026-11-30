@@ -1,6 +1,6 @@
 // The SSE delivery path (§12.5): replay-then-tail over the `run_events` store, with exactly-once resumable
 // replay keyed on `seq` (`Last-Event-ID`). The route reads ONLY `run_events` — which by construction holds only
-// `visibility=user` rows — so an `internal` event can never be served (REQ-ARCH-12; AC2). Redis is a wakeup
+// `visibility=user` rows — so an `internal` event can never be served (REQ-ARCH-12; AC2). The bus is a wakeup
 // only: every wakeup (and a periodic safety poll) re-reads the actual rows from Postgres, so a lost, early, or
 // duplicate publish is at most a no-op and reconnect (`Last-Event-ID`) always replays exactly-once from
 // Postgres (REQ-ARCH-13; AC1/AC3). Viewers receive Summary density only; the run's requester may receive up to
@@ -231,7 +231,7 @@ export interface StreamRunEventsOptions {
   readonly afterSeq?: number;
   readonly read: EventReader;
   readonly sink: SseSink;
-  /** the fan-out subscriber (Redis); omit or a degraded bus → the safety poll still serves (AC3). */
+  /** the fan-out subscriber (LISTEN/NOTIFY live); omit or a degraded bus → the safety poll still serves (AC3). */
   readonly subscriber?: RunEventSubscriber;
   /** aborts the stream (client disconnect / run terminal). */
   readonly signal: AbortSignal;
@@ -247,7 +247,7 @@ export interface StreamRunEventsOptions {
 /**
  * Run the replay-then-tail loop until the signal aborts: replay from Postgres (seq > afterSeq), subscribe to
  * the fan-out bus, and on every wakeup / safety-poll re-read Postgres and emit new rows; ping periodically.
- * Postgres is the only source of rows; the bus and poll are just wakeups (Redis is never a source of truth).
+ * Postgres is the only source of rows; the bus and poll are just wakeups (the bus is never a source of truth).
  */
 export async function streamRunEvents(opts: StreamRunEventsOptions): Promise<void> {
   const streamer = new RunEventStreamer(opts.read, opts.sink, opts.afterSeq ?? 0, opts.onFlush);

@@ -3,9 +3,7 @@ import {
   createFallbackIpEmailThrottle,
   createIpEmailThrottle,
   createMemoryThrottleStore,
-  createRedisThrottleStore,
   createSharedIpEmailThrottle,
-  type RedisEvalClient,
   type ThrottleStore,
 } from "./rate-limit.js";
 
@@ -73,33 +71,12 @@ describe("createSharedIpEmailThrottle over one shared store (AC — cross-instan
   });
 });
 
-describe("createRedisThrottleStore (the ioredis binding — INCR + PEXPIRE + PTTL in one EVAL)", () => {
-  it("issues the atomic Lua script and maps [count, ttl] to the verdict fields", async () => {
-    const calls: string[] = [];
-    const client: RedisEvalClient = {
-      eval: async (script, numKeys, ...args) => {
-        calls.push(`${numKeys}:${args.join(",")}`);
-        expect(script).toContain("INCR");
-        expect(script).toContain("PEXPIRE");
-        return [3, 59_000];
-      },
-    };
-    const th = createSharedIpEmailThrottle(createRedisThrottleStore(client), {
-      perIp: 2, perEmail: 10, windowMs: 60_000, keyPrefix: "rl:test",
-    });
-    const v = await th.attempt("9.9.9.9");
-    expect(v).toEqual({ allowed: false, retryAfterSec: 59 });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatch(/^1:rl:test:ip:[0-9a-f]{24},60000$/);
-  });
-});
-
-describe("createFallbackIpEmailThrottle (ADR-039 — the Redis-outage posture)", () => {
+describe("createFallbackIpEmailThrottle (ADR-039 — the shared-store outage posture)", () => {
   it("a store failure degrades to per-instance limits, logs ONCE, and the log sees no email/IP", async () => {
     const onDegraded = vi.fn();
     const failing: ThrottleStore = {
       incrWithTtl: async () => {
-        throw new Error("ECONNREFUSED redis");
+        throw new Error("ECONNREFUSED store");
       },
     };
     const shared = createSharedIpEmailThrottle(failing, { perIp: 2, perEmail: 2, windowMs: 60_000 });
@@ -112,7 +89,7 @@ describe("createFallbackIpEmailThrottle (ADR-039 — the Redis-outage posture)",
     expect(onDegraded).toHaveBeenCalledTimes(1); // once per instance, not once per request
     const err = onDegraded.mock.calls[0]![0];
     // the signal carries the failure KIND only — no identifiers the call site could leak upstream.
-    expect(String(err)).toBe("Error: ECONNREFUSED redis");
+    expect(String(err)).toBe("Error: ECONNREFUSED store");
     expect(String(err)).not.toContain("9.9.9.9");
     expect(String(err)).not.toContain("a@b.com");
   });

@@ -4,9 +4,10 @@
 // window boundary is deterministic under test.
 //
 // SEC.2 — the store is now shared: `attempt` is ASYNC and counts through a `ThrottleStore` seam so every
-// Cloud Run instance counts against ONE Memorystore Redis (D-PRB.13-1 closed; ADR-039). The in-memory
-// implementation below is kept for tests and for the documented degraded path (a Redis outage fails
-// over to per-instance limits — never unlimited, never fail-closed; ADR-039).
+// Cloud Run instance counts against ONE shared store (D-PRB.13-1 closed; ADR-039) — since 342_R7REDIS.1
+// (ADR-139) the Postgres `rate_limit_buckets` table (`createPgThrottleStore` in @rhema/live-clients; it
+// replaced Memorystore Redis). The in-memory implementation below is kept for tests and for the documented
+// degraded path (a store outage fails over to per-instance limits — never unlimited, never fail-closed).
 
 import { sha256Hex } from "./sha256.js";
 
@@ -35,7 +36,7 @@ export interface IpEmailThrottleOptions {
   readonly windowMs: number;
   /** Injected clock (default `Date.now`) so tests control the window boundary. */
   readonly now?: () => number;
-  /** SEC.2 — Redis key namespace (`rl` default); the deploy binds `rl:signup` / `rl:auth`. */
+  /** SEC.2 — shared-store key namespace (`rl` default); the deploy binds `rl:signup` / `rl:magiclink` / … */
   readonly keyPrefix?: string;
 }
 
@@ -94,8 +95,8 @@ export interface ThrottleStore {
 
 /**
  * The deterministic in-process `ThrottleStore` — the "shared-store fake" the spec calls for when no
- * Redis is configured in the test env. Two throttle instances over ONE MemoryThrottleStore share the
- * count, exactly like two Cloud Run instances over one Redis; handing each its own store reproduces
+ * shared store is configured in the test env. Two throttle instances over ONE MemoryThrottleStore share
+ * the count, exactly like two Cloud Run instances over one table; handing each its own store reproduces
  * the pre-SEC.2 per-instance hole (the test that fails when the shared store is removed).
  */
 export function createMemoryThrottleStore(now: () => number = Date.now): ThrottleStore {
@@ -110,32 +111,6 @@ export function createMemoryThrottleStore(now: () => number = Date.now): Throttl
       }
       k.count += 1;
       return { count: k.count, ttlMs: Math.max(0, k.expiresAt - t) };
-    },
-  };
-}
-
-/**
- * A Redis `ThrottleStore` (INCR + PEXPIRE + PTTL as one EVAL — atomic, one round trip, and the
- * conditional-expire closes the crash-between-INCR-and-PEXPIRE forever-key hole). The client seam is
- * ioredis-shaped (`eval(script, numKeys, key, arg)`) but structural — the api binds the real client.
- */
-export interface RedisEvalClient {
-  eval(script: string, numKeys: number, ...args: (string | number)[]): Promise<unknown>;
-}
-
-const INCR_WINDOW_LUA = `local n = redis.call("INCR", KEYS[1])
-local ttl = redis.call("PTTL", KEYS[1])
-if ttl < 0 then
-  redis.call("PEXPIRE", KEYS[1], ARGV[1])
-  ttl = tonumber(ARGV[1])
-end
-return {n, ttl}`;
-
-export function createRedisThrottleStore(client: RedisEvalClient): ThrottleStore {
-  return {
-    async incrWithTtl(key, windowMs) {
-      const res = (await client.eval(INCR_WINDOW_LUA, 1, key, windowMs)) as [number, number];
-      return { count: Number(res[0]), ttlMs: Number(res[1]) };
     },
   };
 }
@@ -177,7 +152,7 @@ export function createSharedIpEmailThrottle(
 }
 
 /**
- * ADR-039 — the Redis-failure posture, expressed in code: try the shared counter; on ANY backend
+ * ADR-039 — the shared-store failure posture, expressed in code: try the shared counter; on ANY backend
  * failure fall back to `fallback` (a per-instance in-memory limiter over the same options) — degraded
  * per-instance limits, NEVER unlimited and NEVER fail-closed. `onDegraded` fires at most once per
  * process (the "log once per instance" rule — the line carries no email/IP, just the failure kind);

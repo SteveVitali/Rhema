@@ -1,6 +1,6 @@
 // The viewer-facing SSE route (§12.5): `GET /runs/:id/events?after=<seq>`. NOT an internal/run-token route —
 // this is authenticated as the SIGNED-IN VIEWER (session principal). It replays the run's user events with
-// `seq > after` from Postgres, then tails new ones (Redis wakeups + a safety poll), all through
+// `seq > after` from Postgres, then tails new ones (LISTEN/NOTIFY wakeups + a safety poll), all through
 // @rhema/orchestrator's `streamRunEvents`. It reads ONLY `run_events` (user rows) inside the viewer's tenant
 // transaction, so an internal event can never leak (REQ-ARCH-12) and cross-tenant reads are RLS-denied.
 // Viewers receive Summary density; the run's requester may receive up to Verbose (REQ-DATA-38). Mobile polls
@@ -22,7 +22,7 @@ import { logApiRouteError } from "./observability.js";
 export interface SseApiDeps extends OrchestratorDeps {
   /** Resolve the authenticated VIEWER (session cookie in prod). Shared with the run-creation route. */
   principal(c: { req: { header(name: string): string | undefined } }): Principal | null;
-  /** the fan-out subscriber (Redis); omitted → the safety poll still serves (degrades, never fails). */
+  /** the fan-out subscriber (LISTEN/NOTIFY); omitted → the safety poll still serves (degrades, never fails). */
   readonly eventSubscriber?: RunEventSubscriber;
   /** SSE tuning (tests shorten the intervals; prod uses the §12.5 defaults). */
   readonly sseOptions?: { pingIntervalMs?: number; pollIntervalMs?: number };

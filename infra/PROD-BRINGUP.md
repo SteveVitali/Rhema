@@ -52,7 +52,8 @@ All of these must already hold; the runbook does not create accounts:
       (e.g. scheduling off the proxy MIG or Redis when idle). The $50 figure is the operator's
       TARGET; the stage facts implement the cheapest prod-ready shape — every bigger lever (HA
       Cloud SQL, regional GKE, STANDARD_HA Redis, MIG ×2) is documented in `stages.ts`/`data.ts`/
-      `compute.ts` comments.
+      `compute.ts` comments. *(2026-11-29 note: the Redis line is retired — 342_R7REDIS.1 / ADR-139
+      moved its consumers onto Postgres and deletes the instance.)*
 - [ ] Google OAuth consent screen published for `rhema.tools`; Resend sending domain verified for
       `@rhema.tools`.
 - [ ] The Stripe live-mode answer recorded (gates the real-money leg — PRB.17, not this deploy).
@@ -83,7 +84,6 @@ pulumi config set --secret rhema:alloydbPassword '<generated-strong-password>'
 pulumi config set --secret rhema:apiSystemDatabaseUrl    'postgresql://…(elevated role)…/rhema'
 pulumi config set --secret rhema:workerSystemDatabaseUrl 'postgresql://…(elevated)…/rhema'
 pulumi config set --secret rhema:proxyDatabaseUrl        'postgresql://…(restricted)…/rhema'
-pulumi config set --secret rhema:redisUrl                'redis://<redis-host>:6379'   # stack output redisHost
 pulumi config set          rhema:emailFrom               'hello@rhema.tools'           # Resend-verified sender
 # Image refs (digests from step 2b) — real images only, never the placeholder:
 pulumi config set          rhema:proxyImage          '<repo>/egress-proxy@sha256:…'
@@ -132,9 +132,9 @@ runbook is exactly how `collabDatabaseUrl` drifted):
   fall back to it so `preview` stays plannable.
 - `rhema:deployProxyMig` — `"true"` (prod default): the egress-proxy MIG is program-managed; set
   `"false"` only to run the proxy out-of-band.
-- `rhema:apiDatabaseUrl` / `rhema:apiRedisUrl` / `rhema:workerRedisUrl` — legacy/fallback names:
-  `apiDatabaseUrl` reads only when `appDatabaseUrl` is absent (superseded 2026-09-17); the Redis
-  keys are per-service overrides of the shared `rhema:redisUrl`.
+- `rhema:apiDatabaseUrl` — legacy/fallback name: reads only when `appDatabaseUrl` is absent
+  (superseded 2026-09-17). `rhema:redisUrl` / `apiRedisUrl` / `workerRedisUrl` are no longer read —
+  Memorystore Redis was retired by 342_R7REDIS.1 (ADR-139; `pulumi config rm` them after that apply).
 - `rhema:opsAlertWebhookUrl` — Pulumi secret config for the ops-alert sink; the worker mounts the
   SM `ops-alert-webhook-url` version instead (webhook catcher, PRB.17 gate answer). Setting the
   config is optional; the SM version is what serves.

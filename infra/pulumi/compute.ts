@@ -58,14 +58,10 @@ export interface ComputeArgs {
   workerDatabaseUrl?: pulumi.Input<string>;
   /** the worker's elevated system-scoped connection for cross-tenant sweeps (a Pulumi secret config). */
   workerSystemDatabaseUrl?: pulumi.Input<string>;
-  /** the worker's Memorystore Redis URL (a Pulumi secret config). */
-  workerRedisUrl?: pulumi.Input<string>;
   /** the api's RLS-enforced tenant connection (a Pulumi secret config — prod sets `rhema:apiDatabaseUrl`). */
   apiDatabaseUrl?: pulumi.Input<string>;
   /** the api's elevated system-scoped connection for the circuit-breaker read (a Pulumi secret config). */
   apiSystemDatabaseUrl?: pulumi.Input<string>;
-  /** the api's Memorystore Redis URL (a Pulumi secret config; prod shares `rhema:redisUrl`). */
-  apiRedisUrl?: pulumi.Input<string>;
   /**
    * P1.03 — the collab service's connection as the LIMITED `rhema_collab` role (a Pulumi secret
    * config, `rhema:collabDatabaseUrl`; the role's grants are migration 0028). Never a superuser
@@ -638,7 +634,6 @@ export function createCompute(args: ComputeArgs): Compute {
       : args.workerSystemDatabaseUrl
         ? [{ name: "SYSTEM_DATABASE_URL", value: args.workerSystemDatabaseUrl }]
         : []),
-    ...(args.workerRedisUrl ? [{ name: "REDIS_URL", value: args.workerRedisUrl }] : []),
     ...(args.emailFrom ? [{ name: "EMAIL_FROM", value: args.emailFrom }] : []),
     ...(apiOrigin ? [{ name: "API_PUBLIC_URL", value: apiOrigin }] : []),
     ...(appOrigin ? [{ name: "APP_BASE_URL", value: appOrigin }] : []),
@@ -1141,7 +1136,6 @@ export function createCompute(args: ComputeArgs): Compute {
                       : args.apiSystemDatabaseUrl
                         ? [{ name: "SYSTEM_DATABASE_URL", value: args.apiSystemDatabaseUrl }]
                         : []),
-                    ...(args.apiRedisUrl ? [{ name: "REDIS_URL", value: args.apiRedisUrl }] : []),
                     // DEF.2 (F6) — the estimate claim pre-pass rides the egress proxy (the api holds
                     // no provider key; it presents a purpose-minted credential). Same `rhema:proxyBaseUrl`
                     // the worker hands pods as `ANTHROPIC_BASE_URL`; unset ⇒ estimates stay provisional.

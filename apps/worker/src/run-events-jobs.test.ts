@@ -54,6 +54,30 @@ describe("handleRunEventsRetention — 30-day internal-row expiry (AC5)", () => 
   });
 });
 
+describe("handleRunEventsRetention — the ex-Redis coordination rows (342_R7REDIS.1; ADR-139)", () => {
+  it("sweeps expired throttle buckets + dead import stamps and keeps the live ones", async () => {
+    await db.client.query(
+      `insert into rate_limit_buckets (key, count, expires_at) values
+         ('rl:signup:ip:dead', 4, now() - interval '2 hours'),
+         ('rl:signup:ip:recent', 2, now() - interval '10 minutes'),
+         ('rl:signup:ip:live', 1, now() + interval '50 minutes')`,
+      [],
+    );
+    const t = clock.now().getTime();
+    await db.client.query(
+      `insert into import_preview_stamps (quarantine_key, first_seen_ms) values ('q/dead', $1), ('q/live', $2)`,
+      [t - 2 * 60 * 60 * 1000, t - 5 * 60 * 1000],
+    );
+    const out = await handleRunEventsRetention(deps);
+    expect(out.rateLimitBucketsDeleted).toBe(1);
+    expect(out.importPreviewStampsDeleted).toBe(1);
+    const keys = (await db.client.query("select key from rate_limit_buckets order by key")).rows;
+    expect(keys).toEqual([{ key: "rl:signup:ip:live" }, { key: "rl:signup:ip:recent" }]);
+    const stamps = (await db.client.query("select quarantine_key from import_preview_stamps")).rows;
+    expect(stamps).toEqual([{ quarantine_key: "q/live" }]);
+  });
+});
+
 describe("handleRunEventsPartition — daily partition pre-creation", () => {
   it("ensures today's and tomorrow's partitions by default (idempotent)", async () => {
     const { ensured } = await handleRunEventsPartition(deps);
