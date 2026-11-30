@@ -6,7 +6,6 @@ import { readApiEnv } from "./env.js";
 
 const REQUIRED = {
   DATABASE_URL: "postgresql://localhost/db",
-  REDIS_URL: "redis://localhost:6379",
   OBJECTS_BUCKET: "rhema-objects",
   RUN_TOKEN_PRIVATE_KEY_SECRET: "projects/p/secrets/priv/versions/1",
   RUN_TOKEN_PUBLIC_KEY_SECRET: "projects/p/secrets/pub/versions/1",

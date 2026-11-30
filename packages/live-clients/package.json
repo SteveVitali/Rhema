@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Deploy-time bindings for the orchestrator DI seams (D-P0.08-1/08b-1): the pg.Pool TxRunner, the Redis heartbeat store + run-event pub/sub, the pg-boss queue, the GKE Job launcher, and the Secret Manager RS256 key source. Thin wrappers over heavy client libraries — constructed at deploy, exercised live; the pure manifest/encoding logic is unit-tested here.",
+  "description": "Deploy-time bindings for the orchestrator DI seams (D-P0.08-1/08b-1): the pg.Pool TxRunner, the Postgres heartbeat/throttle/import-stamp stores + the LISTEN/NOTIFY run-event bus, the pg-boss queue, the GKE Job launcher, and the Secret Manager RS256 key source. Thin wrappers over heavy client libraries — constructed at deploy, exercised live; the pure manifest/encoding logic is unit-tested here.",
   "license": "MIT",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -26,7 +26,6 @@
     "@google-cloud/secret-manager": "7.0.0",
     "@google-cloud/storage": "8.0.1",
     "@kubernetes/client-node": "2.0.0",
-    "ioredis": "6.0.0",
     "pg": "8.23.0",
     "pg-boss": "12.30.0"
   },

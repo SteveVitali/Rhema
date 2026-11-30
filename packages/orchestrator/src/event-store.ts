@@ -12,7 +12,7 @@
 //
 // The workspace_id written is `current_tenant()` — guaranteed set on the append path (the caller's tenant tx) —
 // so the RLS WITH CHECK on `run_events` / `run_event_seq` always passes and the row is pinned to the run's
-// tenant. Redis is a wakeup only and is never a source of truth: the SSE tail always reads the actual rows from
+// tenant. The bus is a wakeup only and is never a source of truth: the SSE tail always reads the actual rows from
 // Postgres, so a lost/early/duplicate publish is at most a no-op (see event-stream.ts).
 
 import { parseRunEvent, RUN_EVENTS } from "@rhema/contracts";
@@ -27,7 +27,7 @@ export const INTERNAL_EVENT_RETENTION_DAYS = 30;
 
 /**
  * The fan-out seam (§12.5): after a user event is appended, its seq is published on `run:<id>` so every SSE
- * task tailing that run wakes and reads the new rows from Postgres. Live Redis binding is deferred (see
+ * task tailing that run wakes and reads the new rows from Postgres. The live binding is `PgRunEventBus` (LISTEN/NOTIFY, ADR-139; was Redis — see
  * DEFERRALS P0.08b); tests use `InMemoryRunEventBus`.
  */
 export interface RunEventPublisher {
@@ -50,7 +50,7 @@ export interface RunEventSubscriber {
  * committed `run_event_seq` high-water in a fresh tenant transaction and re-publishes it, so the
  * wakeup lands after the rows are visible and the tail delivers the terminal batch at publish speed.
  * Best-effort like every wakeup: a lost republish is recovered by the same safety re-poll it
- * replaces (§12.5 — Redis is a wakeup only, never a source of truth).
+ * replaces (§12.5 — the bus is a wakeup only, never a source of truth).
  */
 export async function publishCommittedEventHighWater(
   deps: { readonly txRunner: TxRunner; readonly eventPublisher?: RunEventPublisher },
@@ -161,7 +161,7 @@ export class SqlEventWriter implements EventWriter {
           try {
             await this.publisher.publish(event.runId, seq);
           } catch {
-            /* Redis is not a source of truth; the tail recovers via Postgres replay + reconnect. */
+            /* the bus is not a source of truth; the tail recovers via Postgres replay + reconnect. */
           }
         }
       }
@@ -223,13 +223,13 @@ export async function deleteExpiredInternalEvents(
 
 /**
  * An in-process publish/subscribe bus implementing both halves of the fan-out seam — for deterministic tests
- * and single-node dev. Production swaps in a Redis-backed publisher + subscriber (DEFERRALS P0.08b).
+ * and single-node dev. Production swaps in the LISTEN/NOTIFY `PgRunEventBus` (@rhema/live-clients; ADR-139).
  */
 export class InMemoryRunEventBus implements RunEventPublisher, RunEventSubscriber {
   private readonly subs = new Map<string, Set<(seq: number) => void>>();
   /** Every (runId, seq) published — a test helper / degradation flag. */
   readonly published: { runId: string; seq: number }[] = [];
-  /** When true, publishes are dropped (simulates a Redis outage — the tail must still serve via Postgres). */
+  /** When true, publishes are dropped (simulates a bus outage — the tail must still serve via Postgres). */
   degraded = false;
 
   publish(runId: string, seq: number): void {

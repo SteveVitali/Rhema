@@ -61,7 +61,8 @@ every model integration follows the same path.
   well as the credential/uid boundary.
 - **Data plane**: Cloud SQL Postgres (RLS enforced on tenant tables — note the app connects under a
   role where RLS is the backstop, routes also predicate tenancy in SQL), PostgreSQL-backed
-  pg-boss queues, Memorystore Redis (event bus, heartbeats, throttles, and import-preview timing),
+  pg-boss queues, the live-coordination tables + LISTEN/NOTIFY (event bus, heartbeats, throttles, and
+  import-preview timing — Memorystore Redis retired 2026-11-29, ADR-139),
   GCS object store (content-addressed) + usercontent bucket.
 - **Secret policy**: provider keys belong at the egress-proxy boundary; Stripe/Better-Auth/Anthropic
   admin keys use Secret Manager; no provider key may reach web/collab/the model process.

@@ -7,7 +7,6 @@ import { readWorkerEnv } from "./env.js";
 const KEYS = ["INGEST_MODEL_KEY_SECRET", "WALKTHROUGH_MODEL_KEY_SECRET"] as const;
 const REQUIRED = {
   DATABASE_URL: "postgres://x",
-  REDIS_URL: "redis://x",
   RUN_TOKEN_PRIVATE_KEY_SECRET: "sm://priv",
   RUN_TOKEN_PUBLIC_KEY_SECRET: "sm://pub",
   RUN_TASK_IMAGE_DIGEST: "sha256:x",

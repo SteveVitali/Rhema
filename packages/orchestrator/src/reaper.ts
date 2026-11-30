@@ -1,4 +1,4 @@
-// The orphan reaper (§12.4 resumability; REQ-RUN-14; AC3). A cron (`run.reap`, 1 min) scans Redis heartbeats;
+// The orphan reaper (§12.4 resumability; REQ-RUN-14; AC3). A cron (`run.reap`, 1 min) scans the `run_heartbeats` rows (Postgres — ADR-139);
 // a run whose heartbeat is stale > 3 min is marked `orphaned`, its stale task is stopped, and after the
 // StopTask return / 60-s grace the run is re-enqueued (`run.resume`) as a NEW attempt with a rotated token —
 // at most twice per step. A third re-enqueue instead opens `resume_partial` (waiting_gate). Any call from an

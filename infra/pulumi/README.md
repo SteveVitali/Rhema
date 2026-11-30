@@ -9,14 +9,14 @@ This is not a local development setup. Read [development](../../docs/development
 | Source                                             | Responsibility                                                                                   |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | [`network.ts`](network.ts)                         | VPC, subnets, private-app NAT, sandbox firewall rules, and Private Google Access                 |
-| [`data.ts`](data.ts)                               | PostgreSQL, Redis, storage buckets, backups, and retention                                       |
+| [`data.ts`](data.ts)                               | PostgreSQL, storage buckets, backups, and retention (Redis retired — ADR-139)                    |
 | [`secrets.ts`](secrets.ts), [`index.ts`](index.ts) | Secret containers, generated credentials, and service wiring                                     |
 | [`iam.ts`](iam.ts)                                 | Service identities and secret/storage access                                                     |
 | [`compute.ts`](compute.ts)                         | Cloud Run services/jobs, GKE run-task cluster, proxy MIG/load balancer, and public load balancer |
 | [`monitoring.ts`](monitoring.ts)                   | SLO dashboard, metrics, alerts, and configured notification channel                              |
 | [`../k8s/`](../k8s/)                               | Run namespace, service account, egress policy, and AppArmor loader applied after provisioning    |
 
-[`stages.ts`](../config/stages.ts) owns the stage differences. The current source configures AlloyDB for dev/preview and regional Cloud SQL PostgreSQL 16 for prod, BASIC Redis, and a two-instance prod proxy MIG behind an internal load balancer. See the [proxy operations guide](../../docs/ops/proxy-ha.md) for its cutover and rollback constraints. Resource sizes, budgets, and live posture must be checked for the deployment being operated; historical estimates are not a current quote.
+[`stages.ts`](../config/stages.ts) owns the stage differences. The current source configures AlloyDB for dev/preview and regional Cloud SQL PostgreSQL 16 for prod, no Redis (ADR-139), and a two-instance prod proxy MIG behind an internal load balancer. See the [proxy operations guide](../../docs/ops/proxy-ha.md) for its cutover and rollback constraints. Resource sizes, budgets, and live posture must be checked for the deployment being operated; historical estimates are not a current quote.
 
 ## Stack ownership
 

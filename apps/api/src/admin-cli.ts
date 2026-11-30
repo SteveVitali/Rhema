@@ -466,7 +466,7 @@ export async function main(): Promise<void> {
       ids: randomUlids(),
       clock: systemClock,
       // DEF.4 — the approve path's cost.refunded lands in `run_events` in-tx like every other append;
-      // no Redis bus on the CLI (the SSE wakeup is a best-effort no-op — the tail re-polls Postgres).
+      // no run-event bus on the CLI (the SSE wakeup is a best-effort no-op — the tail re-polls Postgres).
       eventWriter: new SqlEventWriter(),
     });
     process.exit(code);

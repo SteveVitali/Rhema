@@ -24,7 +24,8 @@ flowchart LR
   API --> Objects
 ```
 
-The diagram shows the main paths; Redis carries run-event delivery and heartbeats, and separate
+The diagram shows the main paths; Postgres also carries the run-event wakeups (LISTEN/NOTIFY) and run
+heartbeats (ADR-139 retired Memorystore Redis), and separate
 services fetch remote content, convert imports, and render exports.
 
 1. **The web host handles the browser boundary.** It serves HTML and assets, keeps session cookies
@@ -136,7 +137,7 @@ The local build compiles the TypeScript graph and browser bundles. Most tests re
 adapters with in-process implementations, including PGlite and `FakeEngine`; this is the normal
 contributor loop in [Development](./development.md).
 
-The deployed architecture requires managed Postgres, Redis, GCS, Secret Manager, Cloud Run,
+The deployed architecture requires managed Postgres, GCS, Secret Manager, Cloud Run,
 Kubernetes run tasks, and service identities. The separate Pulumi project provisions those
 resources from the checked-in [stage facts](../infra/config/stages.ts). It is not part of the
 root TypeScript build.

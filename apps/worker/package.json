@@ -32,7 +32,6 @@
     "@rhema/orchestrator": "workspace:*",
     "@rhema/protocols": "workspace:*",
     "@rhema/run-sheet": "workspace:*",
-    "ioredis": "6.0.0",
     "pg": "8.23.0",
     "pg-boss": "12.30.0",
     "resend": "6.26.0"

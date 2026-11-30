@@ -26,8 +26,6 @@ export interface ApiEnv {
    * tenant isolation is never bypassed on user requests. Unset ⇒ the circuit breaker is disabled (caps unscaled).
    */
   readonly systemDatabaseUrl?: string;
-  /** Memorystore Redis URL (`redis://…`). */
-  readonly redisUrl: string;
   /** the versioned objects GCS bucket (gate write-back overlays — REQ-SPEC-9). */
   readonly objectsBucket: string;
   /** RS256 run-token key secret-version resource names (Secret Manager). The api MINTS, so it needs both. */
@@ -235,7 +233,6 @@ export function readApiEnv(): ApiEnv {
   const base: ApiEnv = {
     port: Number(process.env.PORT ?? 8080),
     databaseUrl: required("DATABASE_URL"),
-    redisUrl: required("REDIS_URL"),
     objectsBucket: required("OBJECTS_BUCKET"),
     runTokenPrivateKeySecret: required("RUN_TOKEN_PRIVATE_KEY_SECRET"),
     runTokenPublicKeySecret: required("RUN_TOKEN_PUBLIC_KEY_SECRET"),

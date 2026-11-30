@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { lintFiles, violationsInSql, collectFiles } from "./check-additive-migrations.mjs";
+import { lintFiles, violationsInSql, collectFiles, MIGRATIONS_DIR } from "./check-additive-migrations.mjs";
 
 // HOT.1 / ADR-013 + ADR-018 §8 — the additive-migration lint's contract: DROP / RENAME / type
 // changes / table rewrites / role changes are rejected; SEC.1's new-NOLOGIN-role pattern and
@@ -95,30 +95,18 @@ describe("acceptance — the additive shapes", () => {
 
 describe("collectFiles — the base selection", () => {
   it("--newer-than selects strictly-later numeric prefixes", () => {
+    // An INVARIANT, not a census pin (BM-TEST-01): the selection is exactly the migration files whose
+    // numeric prefix is > 0044, in ascending order — derived from the directory, so a new migration
+    // never needs this test edited. Frozen anchors: 0045 is the first selected, 0044 never is.
     const files = collectFiles(["--newer-than", "0044"]);
-    expect(files).toEqual([
-      "packages/db/migrations/0045_user_serving_role.sql",
-      "packages/db/migrations/0046_test_workspaces.sql",
-      "packages/db/migrations/0047_run_delivery.sql",
-      "packages/db/migrations/0048_checkout_return_viewed.sql",
-      "packages/db/migrations/0049_cost_calibration.sql",
-      "packages/db/migrations/0050_est1_durations.sql",
-      "packages/db/migrations/0051_trial_spend_reconcile.sql",
-      "packages/db/migrations/0052_slo_samples_detail.sql",
-      "packages/db/migrations/0053_collab_provenance_maps_update.sql",
-      "packages/db/migrations/0054_collab_slo_samples.sql",
-      "packages/db/migrations/0055_refund_window.sql",
-      "packages/db/migrations/0056_cite1_phase_class.sql",
-      "packages/db/migrations/0057_cite1_citation_completeness.sql",
-      "packages/db/migrations/0058_pgboss_purge_probe.sql",
-      "packages/db/migrations/0059_live_docs_y_epoch.sql",
-      "packages/db/migrations/0060_stripe_event_redrive.sql",
-      "packages/db/migrations/0061_demo_events.sql",
-      "packages/db/migrations/0062_drafts_discard.sql",
-      "packages/db/migrations/0063_pgboss_queue_policies.sql",
-      "packages/db/migrations/0064_outbox.sql",
-      "packages/db/migrations/0065_account_issuer_default.sql",
-    ]);
+    const expected = readdirSync(MIGRATIONS_DIR)
+      .filter((f) => /^\d{4}_.*\.sql$/.test(f) && Number(f.slice(0, 4)) > 44)
+      .sort()
+      .map((f) => `${MIGRATIONS_DIR}/${f}`);
+    expect(files).toEqual(expected);
+    expect(files[0]).toBe("packages/db/migrations/0045_user_serving_role.sql");
+    expect(files.some((f) => f.includes("/0044_"))).toBe(false);
+    expect(files).toContain("packages/db/migrations/0065_account_issuer_default.sql");
   });
 
   it("--files passes explicit paths through", () => {

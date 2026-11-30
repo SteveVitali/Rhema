@@ -46,8 +46,8 @@ the dependencies that prevent a clean source checkout from being a complete loca
 
 | Service       | Core configuration                                                                                                                                        | Source                                                                                            |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| API           | `DATABASE_URL`, `REDIS_URL`, `OBJECTS_BUCKET`, `RUN_TOKEN_PRIVATE_KEY_SECRET`, `RUN_TOKEN_PUBLIC_KEY_SECRET`; a separate system DSN for queue/system work | [Reader](../apps/api/src/env.ts), [wiring](../apps/api/src/server.ts)                             |
-| Worker        | User and system database DSNs, Redis, objects bucket, run-token secret references, run-task image and Kubernetes launch settings                          | [Reader](../apps/worker/src/env.ts), [wiring](../apps/worker/src/main.ts)                         |
+| API           | `DATABASE_URL`, `OBJECTS_BUCKET`, `RUN_TOKEN_PRIVATE_KEY_SECRET`, `RUN_TOKEN_PUBLIC_KEY_SECRET`; a separate system DSN for queue/system work | [Reader](../apps/api/src/env.ts), [wiring](../apps/api/src/server.ts)                             |
+| Worker        | User and system database DSNs, objects bucket, run-token secret references, run-task image and Kubernetes launch settings                          | [Reader](../apps/worker/src/env.ts), [wiring](../apps/worker/src/main.ts)                         |
 | Collaboration | `DATABASE_URL` for the collaboration role and `OBJECTS_BUCKET`; Google credentials for the content store                                                  | [Reader](../apps/collab/src/env.ts), [wiring](../apps/collab/src/server.ts)                       |
 | Egress proxy  | `DATABASE_URL`, `ANTHROPIC_KEY_SECRET`, deployed network/TLS configuration                                                                                | [Entrypoint](../apps/egress-proxy/src/main.ts), [server](../apps/egress-proxy/src/server.ts)      |
 | Run task      | Worker-generated run specification, isolated filesystem, internal API/proxy bindings and a populated SDK image                                            | [Image](../apps/run-task/Dockerfile), [SDK build prerequisite](../apps/run-task/vendor/README.md) |
@@ -98,7 +98,7 @@ The old SPA renderer flags and request overrides are removed. Do not add `SPA_SU
 ## Deployment prerequisites
 
 The repository has no single-command local service stack. Its infrastructure implementation is
-GCP-specific: managed Postgres, Redis, GCS buckets, Secret Manager, Cloud Run services, a GKE
+GCP-specific: managed Postgres, GCS buckets, Secret Manager, Cloud Run services, a GKE
 task environment, and an egress proxy. [Stage configuration](../infra/config/stages.ts) selects
 AlloyDB for `dev`/previews and Cloud SQL for `prod`; this describes the program, not current
 resource health.
