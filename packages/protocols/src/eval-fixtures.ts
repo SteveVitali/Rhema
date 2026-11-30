@@ -186,8 +186,8 @@ export const GOLDEN_EVAL_FIXTURES: readonly GoldenEvalFixture[] = [
       // §6.7 op-ed row: every phase on, near-final read, full line depth, run/pass verdicts.
       phaseDefaults: {},
       verdicts: ["run", "pass"],
-      // WaPo outlet row: 750-word cap — the status bar must render the cap + delta.
-      venueCap: { venue: "WaPo", maxWords: 750 },
+      // WaPo outlet row: 800-word cap (verified live 2026-11-30) — the status bar must render the cap + delta.
+      venueCap: { venue: "WaPo", maxWords: 800 },
       webFetchOfUserData: "allowed",
     },
   },

@@ -117,15 +117,15 @@ describe("Op-ed protocol (§6.7 Op-ed column)", () => {
     expect(OP_ED_PROTOCOL.rubric.dimensions).toEqual([...RUBRIC_DIMENSIONS, "timeliness"]);
     expect(OP_ED_PROTOCOL.rubric.dimensions).toHaveLength(9);
     // venue bar: the named outlet table — R6CNT.2's H4 stamps: NYT/LAT/Globe verified at the
-    // fetch-confirmed live bounds; WaPo/WSJ/USA Today stay stale (the evidence's re-fetch
-    // condition is unmet — 403/402 again on 2026-10-23).
+    // fetch-confirmed live bounds; the records-tail real-Safari re-fetch stamped WaPo (≤800) and
+    // USA Today (550–750); WSJ stays stale (DataDome interstitial blocks the fetch).
     expect(OP_ED_PROTOCOL.venue_bar.kind).toBe("outlet-table");
     expect(OP_ED_PROTOCOL.venue_bar.table).toEqual([
       { venue: "NYT", minWords: 800, maxWords: 1200, verified_at: expect.any(String) },
-      { venue: "WaPo", maxWords: 750, as_of: expect.any(String) },
+      { venue: "WaPo", maxWords: 800, verified_at: expect.any(String) },
       { venue: "WSJ", minWords: 600, maxWords: 1200, as_of: expect.any(String) },
       { venue: "LAT", minWords: 750, maxWords: 1000, verified_at: expect.any(String) },
-      { venue: "USA Today", minWords: 650, maxWords: 900, as_of: expect.any(String) },
+      { venue: "USA Today", minWords: 550, maxWords: 750, verified_at: expect.any(String) },
       { venue: "Globe", maxWords: 800, verified_at: expect.any(String) },
     ]);
     // phase defaults: "all on; near-final; line depth full"
@@ -213,7 +213,7 @@ describe("Memo protocol (§6.7 Memo column; REQ-WF-8/REQ-GENRE-6)", () => {
 
 describe("venue-row staleness (§16.4; REQ-GENRE-3; H4 gate)", () => {
   it("a row without verified_at is stale and shows its as_of date — never a fabricated verified_at", () => {
-    const stale = OP_ED_PROTOCOL.venue_bar.table!.find((r) => r.venue === "WaPo")!;
+    const stale = OP_ED_PROTOCOL.venue_bar.table!.find((r) => r.venue === "WSJ")!;
     expect(venueRowStale(stale)).toBe(true);
     expect(venueRowAsOf(stale)).toBe("2026-09-01");
     expect(stale.verified_at).toBeUndefined();
