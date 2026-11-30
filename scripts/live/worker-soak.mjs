@@ -66,6 +66,7 @@ export function parseArgs(argv) {
     dryRun: false,
     fixturePrefix: "r6soak",
     from: 1,
+    rightSize: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -79,6 +80,7 @@ export function parseArgs(argv) {
     else if (a === "--watch-timeout-ms") args.watchTimeoutMs = Number(next());
     else if (a === "--out") args.out = next();
     else if (a === "--fixture-prefix") args.fixturePrefix = next();
+    else if (a === "--right-size") args.rightSize = true;
     else if (a === "--dry-run") args.dryRun = true;
     else throw new Error(`worker-soak: unknown arg '${a}'`);
   }
@@ -338,9 +340,16 @@ export async function soak(args, io = {}) {
     for (let i = args.from ?? 1; i <= args.iterations; i++) {
       const iter = { iteration: i, runId: fixtureIds(args, i).runId };
       const prev = workerRevisionState(args, svc, g)?.latestReady ?? null;
+      // --right-size: pin the D-COST.1-3 (a) candidate shape at the LIVE layer on every iteration
+      // (idempotent — each revision carries it, no stage-fact drift, and the preview reverts on
+      // the next ordinary deploy). 0.5 vCPU is only valid request-billed (--cpu-throttling) and
+      // forces max-concurrency 1.
+      const shape = args.rightSize
+        ? ["--cpu", "0.5", "--memory", "512Mi", "--cpu-throttling", "--concurrency", "1"]
+        : [];
       const upd = g(
         ["run", "services", "update", svc, "--project", args.project,
-         "--region", args.region, "--update-env-vars", `RHEMA_SOAK_ITER=${i}`],
+         "--region", args.region, "--update-env-vars", `RHEMA_SOAK_ITER=${i}`, ...shape],
         { capture: true },
       );
       if (upd.status !== 0) throw new Error(`worker-soak: revision bump failed for iteration ${i}`);

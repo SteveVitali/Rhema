@@ -178,6 +178,10 @@ const VENUE_AS_OF = "2026-09-01";
  * (WaPo 403 / WSJ 401 / USAToday 402): they render stale, never a fabricated `verified_at`.
  */
 const VENUE_VERIFIED_AT = "2026-10-21T00:00:00.000Z";
+/** 2026-11-30 (records-tail): real-Safari re-fetch of the 403/402-blocked venue pages —
+ * WaPo "limited to 800 words", USA Today "typically run 550 to 750 words" (both confirmed
+ * verbatim on the live help pages; WSJ remains DataDome-blocked — stays `as_of`). */
+const VENUE_VERIFIED_AT_2 = "2026-11-30T00:00:00.000Z";
 
 /**
  * Academic — the §6.7 Academic column: journal articles / thesis chapters / grants, held to the target
@@ -262,15 +266,16 @@ export const OP_ED_PROTOCOL: Protocol = {
   },
   venue_bar: {
     kind: "outlet-table",
-    // §6.7's named outlet table. Three rows verified live (R6CNT.2 — NYT min raised 400→800, LAT
-    // ≤750 cap → the published 750–1,000 band, Globe ≤700→≤800); three stay stale pending the
-    // evidence's re-fetch condition (403/401/402 again on 2026-10-23).
+    // §6.7's named outlet table. Five rows verified live (R6CNT.2 — NYT min raised 400→800, LAT
+    // ≤750 cap → the published 750–1,000 band, Globe ≤700→≤800; records-tail real-Safari re-fetch —
+    // WaPo ≤750→≤800, USA Today 650–900→550–750); WSJ stays stale pending a fetch past its
+    // DataDome interstitial.
     table: [
       { venue: "NYT", minWords: 800, maxWords: 1_200, verified_at: VENUE_VERIFIED_AT },
-      { venue: "WaPo", maxWords: 750, as_of: VENUE_AS_OF },
+      { venue: "WaPo", maxWords: 800, verified_at: VENUE_VERIFIED_AT_2 },
       { venue: "WSJ", minWords: 600, maxWords: 1_200, as_of: VENUE_AS_OF },
       { venue: "LAT", minWords: 750, maxWords: 1_000, verified_at: VENUE_VERIFIED_AT },
-      { venue: "USA Today", minWords: 650, maxWords: 900, as_of: VENUE_AS_OF },
+      { venue: "USA Today", minWords: 550, maxWords: 750, verified_at: VENUE_VERIFIED_AT_2 },
       { venue: "Globe", maxWords: 800, verified_at: VENUE_VERIFIED_AT },
     ],
     prompt: "The outlet this piece is written for — pick from the table or type a venue.",

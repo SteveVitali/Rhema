@@ -507,8 +507,10 @@ export const STAGES: Record<StageKind, StageConfig> = {
     // R6DEP.1 (2026-10-22): the candidate is NOT adopted — the preview worker reverts to the
     // D-P0.15h-3-pinned 1 vCPU/1Gi instance-billed default so every later pr-<n> (this deploy's
     // verification preview included) runs a worker that can actually consume its queues. The
-    // override params stay in the posture seam; prod's flip remains R6INF.1's, gated on a
-    // redesigned candidate + a fresh green soak.
+    // override params stay in the posture seam; the candidate shape is applied at the LIVE
+    // layer by the soak driver (gcloud services update --cpu/--memory/--cpu-throttling per
+    // iteration), never via the shared stage fact — a stale override would starve every
+    // preview's worker between soak runs. Prod's flip remains gated on a green soak.
     cloudRun: cloudRunPosture({
       max: 2,
       workerMax: 1,

@@ -1,0 +1,101 @@
+{
+  "tool": "rhema-journeys",
+  "nonce": "c936ecfe6f50",
+  "startedAt": "2026-11-29T19:00:00.546Z",
+  "finishedAt": "2026-11-29T19:00:53.452Z",
+  "webBaseUrl": "https://rhema.tools",
+  "apiBaseUrl": "https://api.rhema.tools",
+  "provenance": {
+    "expected": "eda1b7d8bfa05b05533970ec53ca023ec2bd21ed",
+    "observed": {
+      "web": "eda1b7d8bfa05b05533970ec53ca023ec2bd21ed",
+      "api": "eda1b7d8bfa05b05533970ec53ca023ec2bd21ed"
+    },
+    "match": true
+  },
+  "spend": {
+    "weeklyMeteredUsd": 0,
+    "capUsd": 5,
+    "withinCap": true
+  },
+  "renderer": {
+    "expect": null
+  },
+  "results": [
+    {
+      "id": "T12F",
+      "journey": "both",
+      "owner": "SPA.21",
+      "expected": "green",
+      "paid": false,
+      "outcome": "fail",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 11837,
+      "error": "needs JOURNEY_DATABASE_URL (a read pool bound to the stage Postgres)",
+      "screenshot": "T12F.png"
+    },
+    {
+      "id": "T13F",
+      "journey": "both",
+      "owner": "SPA.21",
+      "expected": "green",
+      "paid": false,
+      "outcome": "fail",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 12408,
+      "error": "needs JOURNEY_DATABASE_URL (a read pool bound to the stage Postgres)",
+      "screenshot": "T13F.png"
+    },
+    {
+      "id": "T15",
+      "journey": "both",
+      "owner": "STB.5a",
+      "expected": "red",
+      "paid": true,
+      "outcome": "skipped",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 0,
+      "error": "paid step — nightly runs exclude it (the weekly --paid leg carries it)"
+    },
+    {
+      "id": "T16",
+      "journey": "both",
+      "owner": "STB.5a",
+      "expected": "red",
+      "paid": true,
+      "outcome": "skipped",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 0,
+      "error": "paid step — nightly runs exclude it (the weekly --paid leg carries it)"
+    },
+    {
+      "id": "T17",
+      "journey": "both",
+      "owner": "SPA.25",
+      "expected": "green",
+      "paid": false,
+      "outcome": "pass",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 19069,
+      "screenshot": "T17.png"
+    },
+    {
+      "id": "P1.dossier",
+      "journey": "phone",
+      "owner": "UX.2",
+      "expected": "green",
+      "paid": false,
+      "outcome": "pass",
+      "consoleErrors": [],
+      "failedRequests": [],
+      "durationMs": 8601,
+      "screenshot": "P1.dossier.png"
+    }
+  ],
+  "passed": false
+}

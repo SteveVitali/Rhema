@@ -1,0 +1,18 @@
+config:
+  rhema:stripePaymentLinkUrl: https://buy.stripe.com/test_dRmbIU4ryat63Tcd5za7C01
+  gcp:project: rhema-507501
+  gcp:region: us-central1
+  rhema:serviceImages: '{"api":"us-central1-docker.pkg.dev/rhema-507501/rhema-pr-442/api@sha256:6f66375a76ad60f5984775c279f8730aa8a855911e0f8ac6ef0dc719445697a0","web":"us-central1-docker.pkg.dev/rhema-507501/rhema-pr-442/web@sha256:5267f53f9e174e4c0fd95ba7426190afefc930bda0708959f9bb562071e9e28d","worker":"us-central1-docker.pkg.dev/rhema-507501/rhema-pr-442/worker@sha256:fe6e71278e48960d8f102b05a5c1ae9fbf65f7e6950fd90ae86faaac54e6e46d","fetcher":"us-central1-docker.pkg.dev/rhema-507501/rhema-pr-442/fetcher@sha256:8adff9b23e34d0fff893f94a078b97730803a6942ef6dfa55921748246787cf7","convert":"us-central1-docker.pkg.dev/rhema-507501/rhema-pr-442/convert@sha256:0a103ff93bec56a8effa72ea96b81163f7b2953c792c4b448afb5d8c8ad7e806","export":"us-central1-docker.pkg.dev/rhema-507501/rhema-pr-442/export@sha256:7b801359017fb81eceb101f4864d904ec646c77b92dd3063174e37aa06552d5e","collab":"us-central1-docker.pkg.dev/rhema-507501/rhema-pr-442/collab@sha256:f51f943cd6f26d282fee2fad1a400118db8271e019feeeeeabfa48bf0e6e5ceb","turbo-cache":"us-central1-docker.pkg.dev/rhema-507501/rhema-pr-442/turbo-cache@sha256:88f12c6c7c10b68ae4ddee0e8de492452288eebede57b05be5358c7f1ad1ad21"}'
+  rhema:runTaskImageDigest: us-central1-docker.pkg.dev/rhema-507501/rhema-pr-442/run-task@sha256:cde924fba6a2c0c1604622090061b6c5a6c3833f6bc8745ced7fc40c42133fdc
+  rhema:proxyImage: us-central1-docker.pkg.dev/rhema-507501/rhema-pr-442/egress-proxy@sha256:e5dbce911c08df3115391243c1d72cf888d372cf93b806b9fd840e68275539c0
+  rhema:placeholderImage: us-docker.pkg.dev/cloudrun/container/hello
+  rhema:gitSha: 2b189360ac1b7433fda646dbc981ecfcd00160e8
+  rhema:protocolsVersion: 0.4.0+07b1ad37ddaaa6f4
+  rhema:extraRequiredSecrets: stripe-secret
+  rhema:emailFrom: previews@rhema.tools
+  rhema:googleOauthClientId: 25012989319-ivoppj8l0c456hblt74ji6r7u1mf52n0.apps.googleusercontent.com
+  rhema:nonprodResendVersion: "2"
+  rhema:nonprodStripeVersion: "3"
+  rhema:appBaseUrl: https://rhema-pr-442-web-8f1dfb5-tkbl73n3tq-uc.a.run.app
+  rhema:apiPublicUrl: https://rhema-pr-442-api-165edba-tkbl73n3tq-uc.a.run.app
+  rhema:uploadCorsOrigins: https://rhema-pr-442-web-8f1dfb5-tkbl73n3tq-uc.a.run.app
