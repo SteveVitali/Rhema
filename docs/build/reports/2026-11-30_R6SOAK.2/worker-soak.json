@@ -1,0 +1,84 @@
+{
+  "verdict": "red",
+  "records": [
+    {
+      "iteration": 1,
+      "runId": "run_r6soak_pr-442_1",
+      "revision": "rhema-pr-442-worker-f0483f8-00002-6xf",
+      "sentAt": "2026-11-30T02:33:29.425Z",
+      "state": "provisioning",
+      "jobLaunchMs": 270,
+      "admitMintMs": 35,
+      "observedMs": 2495,
+      "logMarkers": [],
+      "classification": "clean"
+    },
+    {
+      "iteration": 2,
+      "runId": "run_r6soak_pr-442_2",
+      "revision": "rhema-pr-442-worker-f0483f8-00003-j6v",
+      "sentAt": "2026-11-30T02:33:57.446Z",
+      "state": "provisioning",
+      "jobLaunchMs": 25001,
+      "admitMintMs": 27000,
+      "observedMs": 78002,
+      "logMarkers": [],
+      "classification": "clean"
+    },
+    {
+      "iteration": 3,
+      "runId": "run_r6soak_pr-442_3",
+      "revision": "rhema-pr-442-worker-f0483f8-00004-xww",
+      "sentAt": "2026-11-30T02:35:48.029Z",
+      "state": "provisioning",
+      "jobLaunchMs": 26899,
+      "admitMintMs": 28002,
+      "observedMs": 92265,
+      "logMarkers": [],
+      "classification": "clean"
+    },
+    {
+      "iteration": 4,
+      "runId": "run_r6soak_pr-442_4",
+      "revision": "rhema-pr-442-worker-f0483f8-00005-l4d",
+      "sentAt": "2026-11-30T02:37:50.687Z",
+      "state": "provisioning",
+      "jobLaunchMs": 20400,
+      "admitMintMs": 29200,
+      "observedMs": 68164,
+      "logMarkers": [],
+      "classification": "clean"
+    },
+    {
+      "iteration": 5,
+      "runId": "run_r6soak_pr-442_5",
+      "revision": "rhema-pr-442-worker-f0483f8-00006-9zt",
+      "sentAt": "2026-11-30T02:39:28.606Z",
+      "state": "provisioning",
+      "jobLaunchMs": null,
+      "admitMintMs": null,
+      "observedMs": 600837,
+      "logMarkers": [],
+      "classification": "failed"
+    },
+    {
+      "iteration": 6,
+      "runId": "run_r6soak_pr-442_6",
+      "revision": "rhema-pr-442-worker-f0483f8-00007-2gn",
+      "sentAt": "2026-11-30T02:50:01.164Z",
+      "state": "provisioning",
+      "jobLaunchMs": null,
+      "admitMintMs": null,
+      "observedMs": 601891,
+      "logMarkers": [],
+      "classification": "failed"
+    }
+  ],
+  "fixture": {
+    "userId": "usr_r6soak",
+    "billingAccountId": "ba_r6soak",
+    "workspaceId": "ws_r6soak",
+    "projectId": "prj_r6soak",
+    "runId": "run_r6soak_pr-442_0"
+  }
+}
