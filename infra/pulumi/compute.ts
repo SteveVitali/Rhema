@@ -18,6 +18,7 @@ import { EGRESS_PROXY_TAG, SANDBOX_TAG, GKE_MASTER_CIDR } from "./network";
 import { SERVICES, type Iam, type ServiceName } from "./iam";
 import type { Secrets } from "./secrets";
 import { buildProxyStartupScript } from "./proxy";
+import { imageCleanupPolicies } from "./image-cleanup";
 
 export interface ComputeArgs {
   stack: string;
@@ -150,6 +151,8 @@ export interface Compute {
   proxyGroup?: gcp.compute.RegionInstanceGroupManager;
   /** R6INF.2 (ADR-122) — the ILB frontend VIP `rhema:proxyBaseUrl` points at (undefined when the MIG or the frontend isn't deployed). */
   proxyVipAddress?: pulumi.Output<string>;
+  /** ADR-138 — the reserved `proxy-ip` the pinned template binds (the direct-ip frontend's consumer address; undefined when unpinned). */
+  proxyIpAddress?: pulumi.Output<string>;
   services: Partial<Record<ServiceName, gcp.cloudrunv2.Service>>;
   /** §12.1's convert Cloud Run Job (per-batch, no network, no DB) — executed by the caller, never served. */
   convertJob: gcp.cloudrunv2.Job;
@@ -221,6 +224,17 @@ export function createCompute(args: ComputeArgs): Compute {
     // the proxy" guarantee holds at the POD layer (the subnet firewall now also permits node→Google-API egress,
     // which is the wrong layer to enforce the pod guarantee). Includes NetworkPolicy natively — no addon.
     datapathProvider: "ADVANCED_DATAPATH",
+    // ADR-138 (2026-11-29, GD-COST-TRIM.R7 "#3–5 small cleanups") — GKE's DEFAULT monitoring
+    // (never configured here before) enabled Google Cloud Managed Service for Prometheus plus
+    // the kube-state/cAdvisor/kubelet/DCGM/JobSet packages, which bill as Prometheus samples
+    // (≈ $8.5/mo on prod). No alert, dashboard or SLO in `monitoring.ts` reads a Prometheus or
+    // GKE package metric — they are all log-based metrics, Cloud Run/LB metrics and uptime
+    // checks. Keep only the free SYSTEM_COMPONENTS metrics (`kubernetes.io/*` node/container
+    // basics) and turn managed collection off. An in-place cluster update; no node recreate.
+    monitoringConfig: {
+      enableComponents: ["SYSTEM_COMPONENTS"],
+      managedPrometheus: { enabled: false },
+    },
     deletionProtection: cfg.kind === "prod",
   });
 
@@ -288,6 +302,9 @@ export function createCompute(args: ComputeArgs): Compute {
     // VIP green since 2026-10-24): the unconditional reservation is DELETED — a re-created
     // Address gets a NEW literal, so post-soak rollback is `proxyBaseUrl` repoint + up, per the
     // ADR's caveat. The `ipPin` fact still re-materializes a reservation for a future transition.
+    // ADR-138 (2026-11-29): prod's direct-ip frontend re-materializes it permanently — a NEW
+    // auto-assigned literal, which is why prod consumers now self-wire to `proxyIp.address`
+    // instead of a `rhema:proxyBaseUrl` literal.
     proxyIp = cfg.egressProxyIpPin
       ? new gcp.compute.Address(name("proxy-ip"), {
           addressType: "INTERNAL",
@@ -368,6 +385,16 @@ export function createCompute(args: ComputeArgs): Compute {
           `internal IP and the VIP, not a NIC, is the failover target (F-R6INF.1-1).`,
       );
     }
+    // ADR-138 — the direct-ip frontend's stable endpoint IS the pinned `proxy-ip`: without the
+    // pin there is no VIP and the NIC is ephemeral, so every autoheal/template roll would hand
+    // the instance a NEW address and dangle every consumer's `ANTHROPIC_BASE_URL` /
+    // `EGRESS_PROXY_URL` (the PRB.15 Stage B finding). Refuse that shape at eval time.
+    if (!ilbFrontend && !cfg.egressProxyIpPin) {
+      throw new Error(
+        `egressProxyFrontend:"direct-ip" requires egressProxyIpPin:true — without the ILB VIP ` +
+          `the reserved networkIp is the only stable proxy address (ADR-138).`,
+      );
+    }
     proxyGroup = new gcp.compute.RegionInstanceGroupManager(name("proxy-mig"), {
       region,
       baseInstanceName: name("proxy"),
@@ -385,19 +412,39 @@ export function createCompute(args: ComputeArgs): Compute {
       // F-R7UX.8-1: the default OPPORTUNISTIC updatePolicy never rolls a RUNNING instance on a
       // template change — `pulumi up` repinning the proxy image left the VM serving the deleted
       // template (observed on pr-425/pr-426: a hello placeholder on :8443 → agent "JSON but not a
-      // Message" failures). PROACTIVE rolls on every template update; maxSurge+zero-unavailable
-      // makes the roll gapless (substitute instance joins + health-checks before the old drops —
-      // run pods' fail-closed egress never sees a dead backend).
-      updatePolicy: {
-        type: "PROACTIVE",
-        minimalAction: "REPLACE",
-        // Regional MIGs floor fixed maxSurge at the zone count (0 or >= zones —
-        // GCP 400s otherwise; observed on the 2026-11-28 prod roll). This MIG
-        // spans 3 zones -> 3.
-        maxSurgeFixed: 3,
-        maxUnavailableFixed: 0,
-        replacementMethod: "SUBSTITUTE",
-      },
+      // Message" failures). PROACTIVE rolls on every template update.
+      updatePolicy: cfg.egressProxyIpPin
+        ? {
+            // ADR-138 — a PINNED template (direct-ip, or ADR-122's transitional A/B window)
+            // cannot surge: the substitute instance would need the one reserved `networkIp`
+            // its predecessor still holds (the F-R6INF.1-1 IP-in-use trap). RECREATE (same
+            // instance name, no surge) deletes the old VM, which frees the IP, then creates
+            // its replacement on it — a ~2–4 min egress gap per template roll, fail-closed.
+            type: "PROACTIVE",
+            minimalAction: "REPLACE",
+            // Regional MIGs floor fixed maxSurge/maxUnavailable at the zone count (0 or
+            // >= zones — GCP 400s otherwise); RECREATE requires maxSurge 0, so the
+            // unavailable budget takes the 3-zone value.
+            maxSurgeFixed: 0,
+            maxUnavailableFixed: 3,
+            replacementMethod: "RECREATE",
+            // The single pinned instance has nothing to balance; NONE stops the regional MIG
+            // from proactively moving it between zones (a delete+create = an egress gap).
+            instanceRedistributionType: "NONE",
+          }
+        : {
+            // Unpinned (the ILB posture): maxSurge+zero-unavailable makes the roll gapless
+            // (substitute instance joins + health-checks before the old drops — run pods'
+            // fail-closed egress never sees a dead backend).
+            type: "PROACTIVE",
+            minimalAction: "REPLACE",
+            // Regional MIGs floor fixed maxSurge at the zone count (0 or >= zones —
+            // GCP 400s otherwise; observed on the 2026-11-28 prod roll). This MIG
+            // spans 3 zones -> 3.
+            maxSurgeFixed: 3,
+            maxUnavailableFixed: 0,
+            replacementMethod: "SUBSTITUTE",
+          },
     });
 
     // --- ADR-122: the internal passthrough NLB on a shared VIP (the address consumers dial) ----
@@ -459,28 +506,26 @@ export function createCompute(args: ComputeArgs): Compute {
     format: "DOCKER",
     // BL-122 — unbounded image growth vs. a blanket cleanup eating a digest-pinned rollback target.
     // Operator ruling 2026-11-16: dry-run first — policies evaluate/report and delete nothing until a
-    // later apply flips this off. 2026-11-17 cost review: flipped on — enforcement is live. Shape:
-    // tagged versions never prune (release/deploy tags are always rollback-reachable); the 30 most
-    // recent digests per image are pinned (≈a month of daily deploys of rollback depth); untagged
-    // versions older than 30 days prune.
+    // later apply flips this off. 2026-11-17 cost review: flipped on — enforcement is live.
+    // ADR-138 (2026-11-29, GD-COST-TRIM.R7 "#3–5 small cleanups"): the BL-122 "tagged versions never
+    // prune" shape still grew without bound (every deploy tags; prod ≈ 38 GB). The policy set is now
+    // the pure, unit-tested `imageCleanupPolicies` (image-cleanup.ts): KEEP the 10 most recent
+    // versions per image + every digest THIS stack's config pins (the deployed digests — never
+    // eligible, tagged or not) + the out-of-band-pinned packages; DELETE untagged > 14 d and
+    // tagged > 30 d. Rollback depth is the 10-version window, not the whole history.
     cleanupPolicyDryRun: false,
-    cleanupPolicies: [
-      {
-        id: "keep-tagged",
-        action: "KEEP",
-        condition: { tagState: "TAGGED" },
-      },
-      {
-        id: "keep-recent-30",
-        action: "KEEP",
-        mostRecentVersions: { keepCount: 30 },
-      },
-      {
-        id: "delete-untagged-30d",
-        action: "DELETE",
-        condition: { tagState: "UNTAGGED", olderThan: "2592000s" },
-      },
-    ],
+    cleanupPolicies: pulumi
+      .all([
+        pulumi.output(args.proxyImage),
+        pulumi.output(args.runTaskImageDigest),
+      ])
+      .apply(([proxyRef, runTaskRef]) =>
+        imageCleanupPolicies(`rhema-${stack}`, [
+          ...Object.values(args.serviceImages ?? {}),
+          proxyRef,
+          runTaskRef,
+        ]),
+      ),
   });
   const runTaskImageRepo = pulumi.interpolate`${region}-docker.pkg.dev/${project}/${imageRepo.repositoryId}/run-task`;
 
@@ -888,6 +933,10 @@ export function createCompute(args: ComputeArgs): Compute {
                           },
                         ]
                       : []),
+                    // ADR-138: with the direct-ip frontend there is no VIP, so the fallback is
+                    // the pinned `proxy-ip` — prod self-wires too (no `rhema:proxyBaseUrl`
+                    // in Pulumi.prod.yaml any more), so the env can never dangle at a
+                    // literal: the Address resolves before the revision rolls.
                     // R6INF.2 (ADR-122 item 6) — the non-prod self-wire falls back to the
                     // ILB VIP (the endpoint the MIG sits behind), not the retained
                     // direct-path reservation; prod's `rhema:proxyBaseUrl` config wins.
@@ -1091,7 +1140,8 @@ export function createCompute(args: ComputeArgs): Compute {
                     // no provider key; it presents a purpose-minted credential). Same `rhema:proxyBaseUrl`
                     // the worker hands pods as `ANTHROPIC_BASE_URL`; unset ⇒ estimates stay provisional.
                     // OPS.1 — on non-prod the proxy URL self-wires (same in-VPC hop as the worker's
-                    // ANTHROPIC_BASE_URL below); R6INF.2 (ADR-122 item 6) — the fallback is the ILB VIP.
+                    // ANTHROPIC_BASE_URL below); R6INF.2 (ADR-122 item 6) — the fallback is the ILB VIP,
+                    // or (ADR-138, direct-ip — prod since 2026-11-29) the pinned `proxy-ip`.
                     ...(args.proxyBaseUrl || proxyVip || proxyIp
                       ? [
                           {
@@ -1494,6 +1544,7 @@ export function createCompute(args: ComputeArgs): Compute {
     runTaskPool,
     proxyGroup,
     proxyVipAddress: proxyVip?.address,
+    proxyIpAddress: proxyIp?.address,
     services,
     convertJob,
     convertSvc,

@@ -14,6 +14,10 @@ internal load balancer; follow [proxy HA operations](../docs/ops/proxy-ha.md), n
 direct-instance proxy address. The application delivers user content through tenant-authorized
 GCS V4 signed URLs, not the retired CDN signing recipe. Monitoring-channel binding was recorded
 on 2026-10-23 in §2; verify its current state before relying on paging.
+**2026-11-29 (ADR-138):** the regional-SQL and proxy-ILB sentence above is superseded — source now
+specifies ZONAL Cloud SQL and ONE egress-proxy VM on a pinned direct-ip frontend (no internal LB;
+consumers self-wire to the reserved `proxy-ip`). [Proxy HA operations](../docs/ops/proxy-ha.md)
+carries the current runbook.
 
 For routine work, start with the [Pulumi guide](pulumi/README.md), [configuration reference](../docs/configuration.md),
 and the relevant [operator runbook](../docs/README.md). The numbered sections below preserve the
@@ -88,8 +92,11 @@ pulumi config set          rhema:serviceImages \
   '{"api":"<repo>/api@sha256:…","web":"<repo>/web@sha256:…","worker":"<repo>/worker@sha256:…",
     "fetcher":"<repo>/fetcher@sha256:…","convert":"<repo>/convert@sha256:…",
     "export":"<repo>/export@sha256:…","collab":"<repo>/collab@sha256:…"}'
-# internalApiUrl defaults to https://api.rhema.tools on prod. Use the ILB VIP, never an instance NIC:
-pulumi config set          rhema:proxyBaseUrl        'http://<proxyVipAddress-output>:8443'
+# internalApiUrl defaults to https://api.rhema.tools on prod.
+# rhema:proxyBaseUrl — 2026-11-29 (ADR-138): leave UNSET on prod. The direct-ip frontend pins a
+# reserved `proxy-ip` and the worker/api self-wire to it (output `proxyIpAddress`). Only under the
+# ILB frontend (`egressProxyFrontend: "ilb"`) may it be set, to the VIP, never an instance NIC:
+#   pulumi config set        rhema:proxyBaseUrl        'http://<proxyVipAddress-output>:8443'
 # See docs/ops/proxy-ha.md for the maintained endpoint/rollback procedure.
 # OPS.2 — collab: the `rhema_collab` role's DSN was set by hand at STB.1 (2026-09-25) and is
 # ADOPTED AS-IS — never re-set, rotated, or role-altered (the SEC.1 switch moved the collab env to
@@ -537,6 +544,16 @@ protocol-bearing artifact leaves the project). Rotation = a fresh secret version
 update; nothing else depends on the value.
 
 ### 12c. Historical Cloud SQL HA pre-plan (plan-only inside OPS.2)
+
+> **2026-11-29 note (ADR-138, `GD-COST-TRIM.R7`):** prod Cloud SQL goes back to `ZONAL`
+> (≈ −$25.5/mo), the egress proxy to one pinned direct-ip VM with no internal LB (≈ −$18/mo),
+> GKE Managed Prometheus is off (≈ −$8.5/mo), and Artifact Registry cleanup keeps 10 versions
+> per image plus the pinned digests. The billing account also carries a 1-year resource-based
+> commitment, `rhema-e2-usc1-1yr` (6 vCPU + 8 GB E2, us-central1, 2026-11-18 → 2027-11-18), that
+> was not recorded anywhere in the repo. Shared-core e2-small/e2-medium machines count fractional
+> vCPU against it, so its vCPU half ran ~33% used (the RAM half is fully used). It cannot be
+> cancelled. Size any future commitment from billed vCPU-hours, not machine shapes. Figures come
+> from the 2026-11-29 GCP cost audit (billing export, 7-day run-rate).
 
 The following estimates and proposals are the OPS.2 record. Later source changes configure
 regional Cloud SQL, proxy HA, and lower Cloud Run floors; inspect current configuration and
