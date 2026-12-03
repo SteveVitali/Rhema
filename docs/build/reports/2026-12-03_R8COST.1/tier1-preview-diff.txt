@@ -1,6 +1,6 @@
 Previewing update (prod)
 
-View Live: https://app.pulumi.com/14stevevitali-gmail-com/rhema/prod/previews/ae9f71a4-07c4-4299-8922-2519946cc6ab
+View Live: https://app.pulumi.com/<org>/rhema/prod/updates/<n> (redacted)
 
   pulumi:pulumi:Stack: (same)
     [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]

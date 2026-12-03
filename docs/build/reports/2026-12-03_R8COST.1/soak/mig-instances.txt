@@ -1,0 +1,2 @@
+NAME                      ZONE           STATUS   HEALTH_STATE  ACTION  INSTANCE_TEMPLATE                 VERSION_NAME  LAST_ERROR
+rhema-pr-446-worker-q4p4  us-central1-a  RUNNING  HEALTHY       NONE    rhema-pr-446-worker-tmpl-2774580

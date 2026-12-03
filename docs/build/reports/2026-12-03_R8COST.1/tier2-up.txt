@@ -1,6 +1,6 @@
 Previewing update (prod)
 
-View Live: https://app.pulumi.com/14stevevitali-gmail-com/rhema/prod/previews/4f8a027e-eb5d-4b91-9368-2f101a5acf4f
+View Live: https://app.pulumi.com/<org>/rhema/prod/updates/<n> (redacted)
 
   pulumi:pulumi:Stack: (same)
     [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
@@ -20,7 +20,7 @@ Resources:
     193 unchanged
 Updating (prod)
 
-View Live: https://app.pulumi.com/14stevevitali-gmail-com/rhema/prod/updates/200
+View Live: https://app.pulumi.com/<org>/rhema/prod/updates/<n> (redacted)
 
   pulumi:pulumi:Stack: (same)
     [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]

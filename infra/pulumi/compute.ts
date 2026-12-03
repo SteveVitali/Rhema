@@ -1338,7 +1338,17 @@ export function createCompute(args: ComputeArgs): Compute {
       ],
       // No external IP: egress rides Cloud NAT on the private-app subnet (the proxy VM's posture).
       networkInterfaces: [{ subnetwork: network.subnets["private-app"].id }],
-      serviceAccount: { email: workerSa.email, scopes: ["https://www.googleapis.com/auth/cloud-platform"] },
+      // `userinfo.email` is load-bearing: GKE RBAC sees a Google SA as its EMAIL only when the access
+      // token carries that scope — without it the caller is the SA's numeric id and the
+      // 30-worker-job-rbac RoleBinding (keyed on the email) never matches → `secrets is forbidden`
+      // on every launch (live finding, pr-446 soak 2026-12-03; Cloud Run tokens carry it implicitly).
+      serviceAccount: {
+        email: workerSa.email,
+        scopes: [
+          "https://www.googleapis.com/auth/cloud-platform",
+          "https://www.googleapis.com/auth/userinfo.email",
+        ],
+      },
       shieldedInstanceConfig: { enableSecureBoot: true, enableIntegrityMonitoring: true, enableVtpm: true },
       metadata: {
         "startup-script": buildWorkerStartupScript(),

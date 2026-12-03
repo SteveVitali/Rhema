@@ -1,0 +1,47 @@
+2026-12-03T09:30:20.625092997Z	[worker] startup: health server listening; constructing deps
+2026-12-03T09:30:20.631103781Z	[worker] startup: loading run-token keys from Secret Manager
+2026-12-03T09:30:21.323886254Z	[worker] startup: keys loaded; GKE launcher is lazy (built on first launch)
+2026-12-03T09:30:21.655096936Z	[worker] startup: launcher built; starting pg-boss
+2026-12-03T09:30:21.729162119Z	[worker] startup: pg-boss started; creating queues
+2026-12-03T09:30:21.814337593Z	[worker] startup: queues created; registering consumers
+2026-12-03T09:30:21.943380914Z	[worker] run-lifecycle consumers + crons registered
+2026-12-03T09:32:47.249508939Z	[worker] startup: health server listening; constructing deps
+2026-12-03T09:32:47.249508939Z	[worker] startup: health server listening; constructing deps
+2026-12-03T09:32:47.256168010Z	[worker] startup: loading run-token keys from Secret Manager
+2026-12-03T09:32:47.256168010Z	[worker] startup: loading run-token keys from Secret Manager
+2026-12-03T09:32:48.598833145Z	[worker] startup: keys loaded; GKE launcher is lazy (built on first launch)
+2026-12-03T09:32:48.598833145Z	[worker] startup: keys loaded; GKE launcher is lazy (built on first launch)
+2026-12-03T09:32:49.120900385Z	[worker] startup: launcher built; starting pg-boss
+2026-12-03T09:32:49.120900385Z	[worker] startup: launcher built; starting pg-boss
+2026-12-03T09:32:49.197886391Z	[worker] startup: pg-boss started; creating queues
+2026-12-03T09:32:49.197886391Z	[worker] startup: pg-boss started; creating queues
+2026-12-03T09:32:49.323619900Z	[worker] startup: queues created; registering consumers
+2026-12-03T09:32:49.323619900Z	[worker] startup: queues created; registering consumers
+2026-12-03T09:32:49.438322406Z	[worker] run-lifecycle consumers + crons registered
+2026-12-03T09:32:49.438322406Z	[worker] run-lifecycle consumers + crons registered
+2026-12-03T09:33:48.471061313Z	[worker] building GKE launcher (import @kubernetes/client-node + KubeConfig)
+2026-12-03T09:33:48.471061313Z	[worker] building GKE launcher (import @kubernetes/client-node + KubeConfig)
+2026-12-03T09:34:28.289726266Z	[worker] startup: health server listening; constructing deps
+2026-12-03T09:34:28.289726266Z	[worker] startup: health server listening; constructing deps
+2026-12-03T09:34:28.294341987Z	[worker] startup: loading run-token keys from Secret Manager
+2026-12-03T09:34:28.294341987Z	[worker] startup: loading run-token keys from Secret Manager
+2026-12-03T09:34:29.475473712Z	[worker] startup: keys loaded; GKE launcher is lazy (built on first launch)
+2026-12-03T09:34:29.475473712Z	[worker] startup: keys loaded; GKE launcher is lazy (built on first launch)
+2026-12-03T09:34:30.003289189Z	[worker] startup: launcher built; starting pg-boss
+2026-12-03T09:34:30.003289189Z	[worker] startup: launcher built; starting pg-boss
+2026-12-03T09:34:30.075352001Z	[worker] startup: pg-boss started; creating queues
+2026-12-03T09:34:30.075352001Z	[worker] startup: pg-boss started; creating queues
+2026-12-03T09:34:30.188300580Z	[worker] startup: queues created; registering consumers
+2026-12-03T09:34:30.188300580Z	[worker] startup: queues created; registering consumers
+2026-12-03T09:34:30.303160529Z	[worker] run-lifecycle consumers + crons registered
+2026-12-03T09:34:30.303160529Z	[worker] run-lifecycle consumers + crons registered
+2026-12-03T09:35:40.343629731Z	[worker] building GKE launcher (import @kubernetes/client-node + KubeConfig)
+2026-12-03T09:35:40.343629731Z	[worker] building GKE launcher (import @kubernetes/client-node + KubeConfig)
+2026-12-03T09:36:16.162683226Z	[worker] startup: health server listening; constructing deps
+2026-12-03T09:36:16.185812675Z	[worker] startup: loading run-token keys from Secret Manager
+2026-12-03T09:36:17.401651512Z	[worker] startup: keys loaded; GKE launcher is lazy (built on first launch)
+2026-12-03T09:36:17.924576050Z	[worker] startup: launcher built; starting pg-boss
+2026-12-03T09:36:17.999777503Z	[worker] startup: pg-boss started; creating queues
+2026-12-03T09:36:18.078529951Z	[worker] startup: queues created; registering consumers
+2026-12-03T09:36:18.220472400Z	[worker] run-lifecycle consumers + crons registered
+2026-12-03T09:37:16.221033904Z	[worker] building GKE launcher (import @kubernetes/client-node + KubeConfig)

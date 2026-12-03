@@ -466,6 +466,11 @@ describe("R8COST.1 — the VM worker (ADR-140)", () => {
     expect(vmBlock).toContain("targetSize: WORKER_VM_TARGET_SIZE");
   });
 
+  it("the VM token carries userinfo.email — GKE RBAC matches the worker GSA by email (pr-446 soak finding)", () => {
+    expect(vmBlock).toContain('"https://www.googleapis.com/auth/userinfo.email"');
+    expect(vmBlock).toContain('"https://www.googleapis.com/auth/cloud-platform"');
+  });
+
   it("surges before it stops on a template roll (two workers briefly, never zero)", () => {
     expect(vmBlock).toContain("maxSurgeFixed: 1");
     expect(vmBlock).toContain("maxUnavailableFixed: 0");

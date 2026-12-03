@@ -666,8 +666,9 @@ export const STAGES: Record<StageKind, StageConfig> = {
     egressProxyIpPin: true,
     // R8COST.1 (ADR-140) — the worker's runtime. Cutover is two stage-fact flips, each its own
     // `up`: `"cloud-run"` → `"both"` (VM joins; soak) → `"gce"` (Cloud Run worker deleted).
-    // Rollback from either is the reverse flip.
-    workerRuntime: "cloud-run",
+    // Rollback from either is the reverse flip. 2026-12-03: `"both"` after the pr-446 soak went
+    // GREEN (3/3 launches ≈2.0 s from fresh VM boots; reports/2026-12-03_R8COST.1/soak/).
+    workerRuntime: "both",
     workerVm: WORKER_VM,
   },
 };

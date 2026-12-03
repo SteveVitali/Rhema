@@ -1,0 +1,11 @@
+[soak] worker VM rhema-pr-446-worker-q4p4 (rhema-pr-446-worker-mig-48fa084) e2-highcpu-2 status=RUNNING health=HEALTHY
+Updated [https://www.googleapis.com/compute/v1/projects/rhema-507501/zones/us-central1-a/instances/rhema-pr-446-worker-q4p4].
+[soak] iter 1: fresh VM boot, pg-boss ready at 2026-12-03T09:33:47.580Z
+[soak] iter 1: clean state=provisioning jobLaunch=2063ms admitMint=40ms markers=1
+Updated [https://www.googleapis.com/compute/v1/projects/rhema-507501/zones/us-central1-a/instances/rhema-pr-446-worker-q4p4].
+[soak] iter 2: fresh VM boot, pg-boss ready at 2026-12-03T09:35:39.351Z
+[soak] iter 2: clean state=provisioning jobLaunch=1975ms admitMint=39ms markers=0
+Updated [https://www.googleapis.com/compute/v1/projects/rhema-507501/zones/us-central1-a/instances/rhema-pr-446-worker-q4p4].
+[soak] iter 3: fresh VM boot, pg-boss ready at 2026-12-03T09:37:15.159Z
+[soak] iter 3: clean state=provisioning jobLaunch=1973ms admitMint=38ms markers=0
+[soak] verdict: green
