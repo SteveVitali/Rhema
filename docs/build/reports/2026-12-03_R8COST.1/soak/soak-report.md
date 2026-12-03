@@ -54,3 +54,12 @@ Boot log excerpt: `vm-worker-log-excerpt.txt`. It was checked: no DSN, key or pa
 - Then `destroy`, an orphan check, and `rm`, recorded in the run's closing notes.
 - The project-global `ciPreviewSweepBucketsList` custom role was confirmed `retainOnDelete` in
   pr-446's state before `destroy` (journeys.ts fix), so the teardown left it in place.
+
+## Teardown — executed (dated note, 2026-12-03)
+
+- The first `destroy` stopped on the preview subnet, which the `serverless-ipv4-cloudrun-*`
+  reservation keeps pinned after Cloud Run services are deleted (the R6SOAK.1 precedent). A retry
+  loop checked every 15 min. The reservation released at about 11:15Z.
+- `preview-stack.mjs destroy pr-446` deleted 101 resources at 11:18Z.
+- `preview-orphan-sweep.mjs` returned: `CLEAN — no live pr-<n> resources`.
+- `preview-stack.mjs rm pr-446` removed the stack and its `Pulumi.pr-446.yaml`.
