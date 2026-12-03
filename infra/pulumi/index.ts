@@ -555,7 +555,13 @@ const turboCache = createTurboCache({
 // OPS.2 — the prod cost-watch IaC (BL-8): the $50/mo budget alert + the billing-export BigQuery
 // dataset. Gated on the stage fact — only prod carries `billingAccountId`.
 if (cfg.billingAccountId) {
-  createBilling({ stack, project, region, billingAccountId: cfg.billingAccountId });
+  createBilling({
+    stack,
+    project,
+    region,
+    billingAccountId: cfg.billingAccountId,
+    budgetUsdPerMonth: cfg.budgetUsdPerMonth,
+  });
 }
 
 // JOURNEY.1 — adopt the journey-mailbox resources (the hand-created DWD service account, the Gmail

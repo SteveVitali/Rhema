@@ -251,6 +251,9 @@ export function createCompute(args: ComputeArgs): Compute {
       // baseline run pod (~3 GiB allocatable after kube-system). A Draft>8k Pod request may exceed
       // it — bump the pool rather than silently unscheduling. non-prod keeps e2-standard-2.
       machineType: cfg.kind === "prod" ? "e2-medium" : "e2-standard-2",
+      // R8COST.1 — the stage fact sizes the boot disk (prod 40 GiB); unset keeps GKE's default.
+      // Must apply IN PLACE: the pool name is load-bearing for the infra/k8s DaemonSets.
+      ...(cfg.runTaskNodeDiskSizeGb ? { diskSizeGb: cfg.runTaskNodeDiskSizeGb } : {}),
       serviceAccount: iam.serviceAccounts["run-task"].email,
       oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
       workloadMetadataConfig: { mode: "GKE_METADATA" },

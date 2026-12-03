@@ -257,6 +257,23 @@ describe("egress-proxy MIG + the ILB frontend (R6INF.1/R6INF.2; REQ-DEP-3; GD-HA
   });
 });
 
+describe("R8COST.1 cost facts (2026-12-03 audit — budget alert + run-task boot disk)", () => {
+  it("prod's budget alert sits just above the billed run-rate, not the retired $50 target", () => {
+    expect(STAGES.prod.budgetUsdPerMonth).toBe(165);
+    // only prod carries a billing account, so only prod reads the amount
+    expect(STAGES.dev.billingAccountId).toBeUndefined();
+    expect(STAGES.preview.billingAccountId).toBeUndefined();
+  });
+
+  it("prod's run-task node boot disk is 40 GiB (16 GiB measured used); non-prod keeps GKE's default", () => {
+    expect(STAGES.prod.runTaskNodeDiskSizeGb).toBe(40);
+    // headroom floor: never below 2× the measured 16 GiB rootfs use
+    expect(STAGES.prod.runTaskNodeDiskSizeGb).toBeGreaterThanOrEqual(32);
+    expect(STAGES.dev.runTaskNodeDiskSizeGb).toBeUndefined();
+    expect(STAGES.preview.runTaskNodeDiskSizeGb).toBeUndefined();
+  });
+});
+
 describe("signup.mode stage flag (PRB.13; REQ-BETA-19 amended 2026-09-16)", () => {
   it("prod is open (PRB.15's deliberate flip); every non-prod stage stays invite — the flag fails closed", () => {
     expect(STAGES.prod.signupMode).toBe("open");

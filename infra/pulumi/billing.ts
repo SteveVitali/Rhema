@@ -18,10 +18,13 @@ export interface BillingArgs {
   region: string;
   /** `billingAccounts/<id>` — the account `gcloud billing projects describe` reports for prod. */
   billingAccountId: string;
+  /** R8COST.1 — the monthly alert amount (stage fact `budgetUsdPerMonth`; OPS.2's $50 when unset). */
+  budgetUsdPerMonth?: number;
 }
 
 export function createBilling(args: BillingArgs): void {
   const { stack, project, region, billingAccountId } = args;
+  const budgetUsd = args.budgetUsdPerMonth ?? 50;
 
   // The budgets API is project-level — enable it in-stack (the journeys.ts pattern; a create on an
   // already-enabled API is a no-op).
@@ -30,12 +33,14 @@ export function createBilling(args: BillingArgs): void {
     disableOnDestroy: false,
   });
 
+  // The logical name stays `budget-50` (a rename would replace the budget); R8COST.1 moved the
+  // AMOUNT to the stage fact, which updates in place.
   new gcp.billing.Budget(
     `rhema-${stack}-budget-50`,
     {
       billingAccount: billingAccountId,
-      displayName: `rhema-${stack} — $50/mo posture alert`,
-      amount: { specifiedAmount: { currencyCode: "USD", units: "50" } },
+      displayName: `rhema-${stack} — $${budgetUsd}/mo posture alert`,
+      amount: { specifiedAmount: { currencyCode: "USD", units: String(budgetUsd) } },
       budgetFilter: {
         projects: [`projects/${project}`],
         // Actuals AND forecast — the 90% forecast threshold is the early-warning leg.

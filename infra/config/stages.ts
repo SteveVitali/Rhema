@@ -337,6 +337,26 @@ export interface StageConfig {
    */
   readonly billingAccountId?: string;
   /**
+   * R8COST.1 (2026-12-03, operator "continue with your recommendations") — the monthly USD
+   * amount of the prod budget alert (`billing.ts`). OPS.2 set it at the $50 posture target;
+   * the billed-actuals run-rate after ADR-138/139 is ≈ $150/mo, so a $50 alert trips every
+   * month and can no longer flag a regression. Set just above the measured run-rate so the
+   * 50% / 100% / 90%-forecast thresholds signal real drift. Read only when `billingAccountId`
+   * is set (prod).
+   */
+  readonly budgetUsdPerMonth?: number;
+  /**
+   * R8COST.1 — the run-task GKE node pool's boot-disk size (GiB). Undefined ⇒ GKE's 100 GiB
+   * default (dev/previews unchanged). Prod measured 16 GiB used of 100 (rootfs incl. a 10 GiB
+   * image fs, kubelet stats summary 2026-12-03); 40 GiB keeps >2× headroom for image pulls and
+   * cuts ≈ $4.8/mo of pd-balanced capacity. The pool must keep its NAME (an in-place update):
+   * the AppArmor-loader and image-prepull DaemonSets (`infra/k8s`) and the worker's
+   * `SANDBOX_NODE_POOL` select nodes by pool name, so a REPLACE (a new autonamed pool) would
+   * strand run pods on a node without the `rhema-run-task` profile. A preview showing `+-` on
+   * the node pool aborts the apply.
+   */
+  readonly runTaskNodeDiskSizeGb?: number;
+  /**
    * COST.1 — the Cloud Run serving posture (REQ-COST-3; min-instance counts, CPU-billing
    * mode, per-service resource shapes). The deployed numbers the tests assert are the
    * numbers that deploy — a lever is a fact flip + `pulumi up`, never a program edit.
@@ -570,6 +590,10 @@ export const STAGES: Record<StageKind, StageConfig> = {
     // OPS.2 — the prod billing account (verified live: `gcloud billing projects describe
     // rhema-507501`). Enables the $50 budget alert + the `billing_export` BigQuery dataset.
     billingAccountId: "018CB8-639CF9-C243C7",
+    // R8COST.1 — the alert tracks the ≈ $150/mo billed run-rate, not the retired $50 target.
+    budgetUsdPerMonth: 165,
+    // R8COST.1 — 100 → 40 GiB boot disk (16 GiB used); in-place node-pool update only.
+    runTaskNodeDiskSizeGb: 40,
     // COST.1 (H9 ruling-(a), class A "all scale-to-zero floors") — prod's request-billed
     // services scale to ZERO: api/web/collab/export/fetcher join dev/preview in the cold
     // floor (−$48.60/mo vs the 5×min=1 warm floor). The worker stays min=1 instance-billed
