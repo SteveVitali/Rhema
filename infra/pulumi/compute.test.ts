@@ -375,10 +375,14 @@ describe("RUN.1 → R7DEP.1 — the worker's model-key env is ingest-only (ADR-0
     // (a re-added emission would silently re-bind an unread name) and the presence of the
     // ingest key, which `ingest.reconstruct` still resolves at boot (same anthropic-api-key
     // secret VERSION — the secret NAME's `/versions/latest`, never the value; REQ-ARCH-30).
+    // R8COST.1 (ADR-140) — the worker's loop-built env moved into `workerLoopEnvs` (one list both
+    // the Cloud Run worker and the VM worker consume); the pin follows it there.
     const workerBlock = SRC.slice(
-      SRC.indexOf("...(isWorker"),
-      SRC.indexOf('...(svc === "api"'),
+      SRC.indexOf("const workerLoopEnvs = "),
+      SRC.indexOf("for (const svc of CLOUD_RUN_SERVICES)"),
     );
+    expect(workerBlock.length).toBeGreaterThan(0);
+    expect(SRC).toContain("...(isWorker ? { envs: [...workerEnvs, ...workerLoopEnvs()] } : {}),");
     expect(workerBlock).toContain(
       '{ name: "INGEST_MODEL_KEY_SECRET", value: secretVersion(secrets.anthropicApiKey) }',
     );
@@ -428,5 +432,42 @@ describe("SPA.28 — the strangler deploy config is RETIRED (REQ-SEQ-4's removal
   it("the web block still exists (SIGNUP_MODE & friends ride on) — only the flag envs left", () => {
     expect(webBlock).not.toBe("");
     expect(webBlock).toContain("SIGNUP_MODE");
+  });
+});
+
+describe("R8COST.1 — the VM worker (ADR-140)", () => {
+  const vmBlock = SRC.slice(SRC.indexOf("R8COST.1 (ADR-140) — the VM worker:"), SRC.indexOf("PRB.20 — the api drives the Job"));
+
+  it("exists only off the pure Cloud Run runtime; `gce` drops the Cloud Run worker; `both` lifts its protection", () => {
+    expect(vmBlock).toContain('if (workerRuntime !== "cloud-run")');
+    expect(SRC).toContain('if (svc === "worker" && workerRuntime === "gce") continue;');
+    expect(SRC).toContain('deletionProtection: cfg.kind === "prod" && !(isWorker && workerRuntime !== "cloud-run")');
+  });
+
+  it("runs the same image + the same env list as the Cloud Run worker", () => {
+    expect(vmBlock).toContain("[...workerEnvs, ...workerLoopEnvs()]");
+    expect(vmBlock).toContain('"worker-image": imageFor("worker")');
+  });
+
+  it("never puts a credential in instance metadata — secretKeyRefs and config credentials become SM references", () => {
+    expect(vmBlock).toContain("renderWorkerEnvFile(pairs)"); // refuses WORKER_VALUE_SECRET_ENVS (worker-vm.test.ts)
+    expect(vmBlock).toContain("renderWorkerSecretEnv(pairs)");
+    expect(vmBlock).toContain("WORKER_VALUE_SECRET_ENVS");
+    expect(vmBlock).toContain("new gcp.secretmanager.SecretVersion(");
+    expect(vmBlock).toContain("pulumi.secret(e.value");
+  });
+
+  it("has no external IP, ships container logs, and autoheals on the health port", () => {
+    expect(vmBlock).toContain('networkInterfaces: [{ subnetwork: network.subnets["private-app"].id }]');
+    expect(vmBlock).not.toContain("accessConfigs");
+    expect(vmBlock).toContain('"google-logging-enabled": "true"');
+    expect(vmBlock).toContain("autoHealingPolicies: { healthCheck: workerHealth.id");
+    expect(vmBlock).toContain("waitForInstances: true");
+    expect(vmBlock).toContain("targetSize: WORKER_VM_TARGET_SIZE");
+  });
+
+  it("surges before it stops on a template roll (two workers briefly, never zero)", () => {
+    expect(vmBlock).toContain("maxSurgeFixed: 1");
+    expect(vmBlock).toContain("maxUnavailableFixed: 0");
   });
 });

@@ -1,0 +1,212 @@
+Previewing update (prod)
+
+View Live: https://app.pulumi.com/14stevevitali-gmail-com/rhema/prod/previews/4f8a027e-eb5d-4b91-9368-2f101a5acf4f
+
+  pulumi:pulumi:Stack: (same)
+    [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
+    ~ gcp:cloudrunv2/service:Service: (update)
+        [id=projects/rhema-507501/locations/us-central1/services/rhema-prod-convert-svc-a3874fc]
+        [urn=urn:pulumi:prod::rhema::gcp:cloudrunv2/service:Service::rhema-prod-convert-svc]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+      ~ template: {
+          ~ scaling: {
+              ~ minInstanceCount: 1 => 0
+            }
+        }
+warning: Undefined value (proxyVipAddress) will not show as a stack output.
+warning: Undefined value (workerGroupName) will not show as a stack output.
+Resources:
+    ~ 1 to update
+    193 unchanged
+Updating (prod)
+
+View Live: https://app.pulumi.com/14stevevitali-gmail-com/rhema/prod/updates/200
+
+  pulumi:pulumi:Stack: (same)
+    [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
+warning: Undefined value (proxyVipAddress) will not show as a stack output.
+warning: Undefined value (workerGroupName) will not show as a stack output.
+    ~ gcp:cloudrunv2/service:Service: (update)
+        [id=projects/rhema-507501/locations/us-central1/services/rhema-prod-convert-svc-a3874fc]
+        [urn=urn:pulumi:prod::rhema::gcp:cloudrunv2/service:Service::rhema-prod-convert-svc]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+      ~ template: {
+          ~ scaling: {
+              ~ minInstanceCount: 1 => 0
+            }
+        }
+        --outputs:--
+      ~ conditions           : [
+          ~ [0]: {
+                  ~ lastTransitionTime: "2026-11-30T19:10:49.329083Z" => "2026-12-03T08:49:45.892145Z"
+                    state             : "CONDITION_SUCCEEDED"
+                    type              : "RoutesReady"
+                }
+          ~ [1]: {
+                  ~ lastTransitionTime: "2026-11-30T19:10:39.923933Z" => "2026-12-03T08:49:33.967529Z"
+                    state             : "CONDITION_SUCCEEDED"
+                    type              : "ConfigurationsReady"
+                }
+        ]
+      ~ etag                 : "\"CKuUt9gGENCovdUB/cHJvamVjdHMvcmhlbWEtNTA3NTAxL2xvY2F0aW9ucy91cy1jZW50cmFsMS9zZXJ2aWNlcy9yaGVtYS1wcm9kLWNvbnZlcnQtc3ZjLWEzODc0ZmM\"" => "\"CJzaxNgGEJDBiNcD/cHJvamVjdHMvcmhlbWEtNTA3NTAxL2xvY2F0aW9ucy91cy1jZW50cmFsMS9zZXJ2aWNlcy9yaGVtYS1wcm9kLWNvbnZlcnQtc3ZjLWEzODc0ZmM\""
+      ~ generation           : "28" => "29"
+      ~ latestCreatedRevision: "projects/rhema-507501/locations/us-central1/services/rhema-prod-convert-svc-a3874fc/revisions/rhema-prod-convert-svc-a3874fc-00028-d64" => "projects/rhema-507501/locations/us-central1/services/rhema-prod-convert-svc-a3874fc/revisions/rhema-prod-convert-svc-a3874fc-00029-5rs"
+      ~ latestReadyRevision  : "projects/rhema-507501/locations/us-central1/services/rhema-prod-convert-svc-a3874fc/revisions/rhema-prod-convert-svc-a3874fc-00028-d64" => "projects/rhema-507501/locations/us-central1/services/rhema-prod-convert-svc-a3874fc/revisions/rhema-prod-convert-svc-a3874fc-00029-5rs"
+      ~ observedGeneration   : "28" => "29"
+      ~ template             : {
+            containers                   : [
+                [0]: {
+                    args         : [
+                        [0]: "--serve"
+                    ]
+                    baseImageUri : ""
+                    buildInfos   : []
+                    commands     : []
+                    dependsOns   : []
+                    envs         : [
+                        [0]: {
+                            name       : "CONVERT_ROOT"
+                            value      : "/usercontent"
+                            valueSource: <null>
+                        }
+                    ]
+                    image        : "us-central1-docker.pkg.dev/rhema-507501/rhema-prod/convert@sha256:55477d259c0035c036f4dea77b862a10c3c1c7d79e5fc4271f7b6406bb7c5085"
+                    livenessProbe: <null>
+                    name         : ""
+                    ports        : {
+                        containerPort: 8080
+                        name         : "http1"
+                    }
+                    resources    : {
+                        cpuIdle        : true
+                        limits         : {
+                            cpu   : "1"
+                            memory: "1Gi"
+                        }
+                        startupCpuBoost: true
+                    }
+                    startupProbe : {
+                        failureThreshold   : 1
+                        grpc               : <null>
+                        httpGet            : <null>
+                        initialDelaySeconds: 0
+                        periodSeconds      : 240
+                        tcpSocket          : {
+                            port: 8080
+                        }
+                        timeoutSeconds     : 240
+                    }
+                    volumeMounts : [
+                        [0]: {
+                            mountPath: "/usercontent"
+                            name     : "usercontent"
+                        }
+                    ]
+                    workingDir   : ""
+                }
+            ]
+            gpuZonalRedundancyDisabled   : false
+            maxInstanceRequestConcurrency: 80
+          ~ scaling                      : {
+                maxInstanceCount: 4
+              ~ minInstanceCount: 1 => 0
+            }
+            serviceAccount               : "rhema-prod-convert@rhema-507501.iam.gserviceaccount.com"
+            sessionAffinity              : false
+            timeout                      : "300s"
+            volumes                      : [
+                [0]: {
+                    cloudSqlInstance: <null>
+                    emptyDir        : <null>
+                    gcs             : {
+                        bucket      : "rhema-prod-user-content"
+                        mountOptions: []
+                        readOnly    : false
+                    }
+                    name            : "usercontent"
+                    nfs             : <null>
+                    secret          : <null>
+                }
+            ]
+        }
+      ~ terminalConditions   : [
+          ~ [0]: {
+                  ~ lastTransitionTime: "2026-11-30T19:10:49.365010Z" => "2026-12-03T08:49:45.927997Z"
+                    state             : "CONDITION_SUCCEEDED"
+                    type              : "Ready"
+                }
+        ]
+      ~ trafficStatuses      : [
+          ~ [0]: {
+                    percent : 100
+                  ~ revision: "rhema-prod-convert-svc-a3874fc-00028-d64" => "rhema-prod-convert-svc-a3874fc-00029-5rs"
+                    type    : "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
+                }
+        ]
+      ~ updateTime           : "2026-11-30T19:10:35.447698Z" => "2026-12-03T08:49:32.987898Z"
+    --outputs:--
+    anthropicSecretId   : "rhema-prod-anthropic-api-key"
+    appDatabaseDsnOutput: [secret]
+    bucketNames         : [
+        [0]: "rhema-prod-artifacts"
+        [1]: "rhema-prod-user-content"
+        [2]: "rhema-prod-benchmark-enclave"
+    ]
+    cloudSqlInstance    : "rhema-prod-postgres"
+    databaseHost        : "10.46.0.3"
+    dnsRecords          : [
+        [0]: {
+            name : "rhema.tools."
+            type : "A"
+            value: "34.8.177.69"
+        }
+        [1]: {
+            name : "api.rhema.tools."
+            type : "A"
+            value: "34.8.177.69"
+        }
+        [2]: {
+            name : "usercontent.rhema.tools."
+            type : "A"
+            value: "34.8.177.69"
+        }
+    ]
+    gkeCluster          : "rhema-prod-run-task-gke-c13cb80"
+    lbIpAddress         : "34.8.177.69"
+    maxUsdPerRun        : 100
+    projectId           : "rhema-507501"
+    proxyIpAddress      : "10.8.31.209"
+    regionName          : "us-central1"
+    requiredSecrets     : [
+        [0]: "anthropic-api-key"
+        [1]: "run-token-signing-key"
+        [2]: "alloydb-password"
+        [3]: "better-auth-secret"
+        [4]: "google-oauth-client-secret"
+        [5]: "stripe-secret"
+        [6]: "stripe-webhook-secret"
+        [7]: "email-action-secret"
+        [8]: "resend-api-key"
+        [9]: "anthropic-admin-key"
+        [10]: "ops-alert-webhook-url"
+        [11]: "user-content-signing-key"
+        [12]: "app-database-url"
+        [13]: "collab-database-url"
+        [14]: "turbo-cache-token"
+    ]
+    sandboxIsolated     : {
+        egressTargets          : [
+            [0]: "fw:egress-proxy"
+        ]
+        hasCloudNat            : false
+        hasDefaultInternetRoute: false
+    }
+    sandboxSubnet       : "https://www.googleapis.com/compute/v1/projects/rhema-507501/regions/us-central1/subnetworks/rhema-prod-sandbox-51212bc"
+    stageKind           : "prod"
+    turboCacheUrl       : "https://rhema-prod-turbo-cache-9a75e3a-tkbl73n3tq-uc.a.run.app"
+    vpcSelfLink         : "https://www.googleapis.com/compute/v1/projects/rhema-507501/global/networks/rhema-prod-net-ae9fc54"
+Resources:
+    ~ 1 updated
+    193 unchanged
+
+Duration: 35s

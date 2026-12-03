@@ -15,7 +15,7 @@ import * as gcp from "@pulumi/gcp";
 import * as random from "@pulumi/random";
 import * as tls from "@pulumi/tls";
 import { stageConfigFor, withPostureOverrides } from "../config/stages";
-import type { StageDomains } from "../config/stages";
+import type { StageDomains, WorkerRuntime } from "../config/stages";
 import { createNetwork } from "./network";
 import { createData } from "./data";
 import { createSecrets } from "./secrets";
@@ -159,9 +159,13 @@ const extraRequiredSecrets = (rhemaConfig.get("extraRequiredSecrets") ?? "")
   .map((s) => s.trim())
   .filter((s) => s.length > 0);
 const postureLbAddress = rhemaConfig.get("postureLbAddress");
+// R8COST.1 (ADR-140) — `rhema:workerRuntime` (cloud-run|both|gce): a preview soaks the VM worker
+// without touching the shared preview fact. `withPostureOverrides` refuses it on prod.
+const workerRuntimeOverride = rhemaConfig.get("workerRuntime") as WorkerRuntime | undefined;
 const cfg = withPostureOverrides(stageCfg, {
   ...(postureDomains !== undefined ? { domains: postureDomains } : {}),
   extraRequiredSecrets,
+  ...(workerRuntimeOverride !== undefined ? { workerRuntime: workerRuntimeOverride } : {}),
 });
 if (postureLbAddress !== undefined && cfg.kind === "prod") {
   throw new pulumi.RunError(
@@ -583,6 +587,8 @@ createMonitoring({
   // silently empty).
   ...(compute.services.api ? { apiServiceName: compute.services.api.name } : {}),
   ...(compute.services.worker ? { workerServiceName: compute.services.worker.name } : {}),
+  // R8COST.1 (ADR-140) — the worker's log stream + dead-worker signal follow its runtime.
+  workerRuntime: compute.workerRuntime,
   ...(opsAlertWebhookUrl ? { opsAlertWebhookUrl } : {}),
   ...(opsAlertEmail ? { opsAlertEmail } : {}),
   ...(opsMobileChannelName ? { opsMobileChannelName } : {}),
@@ -622,6 +628,8 @@ export const dnsRecords = compute.dnsRecords;
 export const proxyVipAddress = compute.proxyVipAddress;
 // ADR-138 — the pinned direct-ip proxy address (prod since 2026-11-29); consumers self-wire to it.
 export const proxyIpAddress = compute.proxyIpAddress;
+// R8COST.1 (ADR-140) — the VM worker's MIG (absent while the worker runs only on Cloud Run).
+export const workerGroupName = compute.workerGroup?.name;
 // OPS.2 — the remote-cache endpoint CI's TURBO_API points at (D-P0.01-4).
 export const turboCacheUrl = turboCache.url;
 export const requiredSecrets = cfg.requiredSecrets;

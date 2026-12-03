@@ -27,7 +27,8 @@
 
 import * as pulumi from "@pulumi/pulumi";
 import * as gcp from "@pulumi/gcp";
-import type { StageDomains } from "../config/stages";
+import type { StageDomains, WorkerRuntime } from "../config/stages";
+import { workerLogSelector } from "./worker-vm";
 
 export interface MonitoringArgs {
   readonly stack: string;
@@ -36,6 +37,12 @@ export interface MonitoringArgs {
   readonly apiServiceName?: pulumi.Input<string>;
   /** the worker Cloud Run service name (for the `[slo] *` log-metric filters — see below). */
   readonly workerServiceName?: pulumi.Input<string>;
+  /**
+   * R8COST.1 (ADR-140) — where the worker runs. `"gce"` moves the worker's log metrics, their
+   * alert/dashboard resource types and the dead-worker signal onto the VM's `cos_containers`
+   * stream; `"cloud-run"` and the `"both"` soak window keep everything on Cloud Run (unchanged).
+   */
+  readonly workerRuntime?: WorkerRuntime;
   /** the api service's region (Cloud Run serviceLabel `location`). */
   readonly region: pulumi.Input<string>;
   /** the ops webhook URL (Pulumi secret config) — the channel exists only when set. */
@@ -117,6 +124,17 @@ export function createMonitoring(args: MonitoringArgs): {
   // api tiles all read zero until the real name is threaded through (found on prod at SLO.1 close).
   const workerServiceName = args.workerServiceName ?? `rhema-${stack}-worker`;
   const apiServiceName = args.apiServiceName ?? `rhema-${stack}-api`;
+  // R8COST.1 (ADR-140) — the worker's log stream follows its runtime. For `"cloud-run"`/`"both"`
+  // every filter/extractor below renders byte-identical to the pre-ADR-140 strings (prod's
+  // metrics must not churn until the cutover flip).
+  const workerRuntime: WorkerRuntime = args.workerRuntime ?? "cloud-run";
+  const workerLog = pulumi
+    .all([args.project, workerServiceName])
+    .apply(([p, n]) => workerLogSelector(workerRuntime, p, n));
+  const workerText = workerLogSelector(workerRuntime, "", "").textField;
+  const workerResourceType = workerLogSelector(workerRuntime, "", "").resourceType;
+  const workerLines = (needle: string) =>
+    workerLog.apply((s) => `${s.baseFilter} AND ${s.textField}:"${needle}"`);
 
   // The notification channels — each exists only when its config is set (unseeded stages still get
   // the policies; they record incidents, they just don't page). Three paths to a human (RH-27):
@@ -156,7 +174,7 @@ export function createMonitoring(args: MonitoringArgs): {
   const sloViolationsMetric = new gcp.logging.Metric(`rhema-${stack}-slo-violations`, {
     name: METRIC.sloViolations,
     project,
-    filter: pulumi.interpolate`resource.type="cloud_run_revision" AND resource.labels.service_name="${workerServiceName}" AND textPayload:"[slo] violation"`,
+    filter: workerLines("[slo] violation"),
     metricDescriptor: {
       metricKind: "DELTA",
       valueType: "INT64",
@@ -164,8 +182,8 @@ export function createMonitoring(args: MonitoringArgs): {
       labels: [{ key: "signal", valueType: "STRING", description: "the §13.5 signal key" }],
     },
     labelExtractors: {
-      // textPayload shape: `[slo] violation {"signal":"key",...}` — extract the signal value.
-      signal: 'REGEXP_EXTRACT(textPayload, "\\"signal\\":\\"([a-z0-9_]+)\\"")',
+      // line shape: `[slo] violation {"signal":"key",...}` — extract the signal value.
+      signal: `REGEXP_EXTRACT(${workerText}, "\\"signal\\":\\"([a-z0-9_]+)\\"")`,
     },
   });
 
@@ -178,7 +196,7 @@ export function createMonitoring(args: MonitoringArgs): {
   const sloWeeklyMetric = new gcp.logging.Metric(`rhema-${stack}-slo-weekly`, {
     name: METRIC.sloWeekly,
     project,
-    filter: pulumi.interpolate`resource.type="cloud_run_revision" AND resource.labels.service_name="${workerServiceName}" AND textPayload:"[slo] weekly {"`,
+    filter: workerLines("[slo] weekly {"),
     metricDescriptor: {
       metricKind: "DELTA",
       valueType: "INT64",
@@ -189,14 +207,14 @@ export function createMonitoring(args: MonitoringArgs): {
       ],
     },
     labelExtractors: {
-      signal: 'REGEXP_EXTRACT(textPayload, "\\"signal\\":\\"([a-z0-9_]+)\\"")',
-      status: 'REGEXP_EXTRACT(textPayload, "\\"status\\":\\"([a-z_]+)\\"")',
+      signal: `REGEXP_EXTRACT(${workerText}, "\\"signal\\":\\"([a-z0-9_]+)\\"")`,
+      status: `REGEXP_EXTRACT(${workerText}, "\\"status\\":\\"([a-z_]+)\\"")`,
     },
   });
   const sloWeeklyValueMetric = new gcp.logging.Metric(`rhema-${stack}-slo-weekly-value`, {
     name: METRIC.sloWeeklyValue,
     project,
-    filter: pulumi.interpolate`resource.type="cloud_run_revision" AND resource.labels.service_name="${workerServiceName}" AND textPayload:"[slo] weekly {"`,
+    filter: workerLines("[slo] weekly {"),
     metricDescriptor: {
       metricKind: "DELTA",
       valueType: "DISTRIBUTION",
@@ -208,9 +226,9 @@ export function createMonitoring(args: MonitoringArgs): {
     bucketOptions: {
       exponentialBuckets: { numFiniteBuckets: 14, growthFactor: 2, scale: 0.01 },
     },
-    valueExtractor: 'REGEXP_EXTRACT(textPayload, "\\"value\\":([0-9.eE+-]+)")',
+    valueExtractor: `REGEXP_EXTRACT(${workerText}, "\\"value\\":([0-9.eE+-]+)")`,
     labelExtractors: {
-      signal: 'REGEXP_EXTRACT(textPayload, "\\"signal\\":\\"([a-z0-9_]+)\\"")',
+      signal: `REGEXP_EXTRACT(${workerText}, "\\"signal\\":\\"([a-z0-9_]+)\\"")`,
     },
   });
 
@@ -347,7 +365,7 @@ export function createMonitoring(args: MonitoringArgs): {
             conditionThreshold: {
               filter:
                 `metric.type="logging.googleapis.com/user/${METRIC.sloViolations}" AND ` +
-                'resource.type="cloud_run_revision" AND ' +
+                `resource.type="${workerResourceType}" AND ` +
                 `metric.labels.signal="${sig}"`,
               comparison: "COMPARISON_GT",
               thresholdValue: 0,
@@ -514,6 +532,17 @@ export function createMonitoring(args: MonitoringArgs): {
   // pipeline is dead — the failure alert above cannot see that); (b) the always-on worker's
   // `billable_instance_time` goes quiet — the worker is min-instances 1 instance-billed, so a live
   // worker emits points continuously and 15 min of silence means the worker is dead.
+  // R8COST.1 (ADR-140) — the VM worker's liveness counter: its hourly `[worker] billing.*` cron
+  // lines (`billing.period-tick` / `billing.auto-reload`, one each per hour — observed on prod).
+  const workerCronTicks =
+    workerRuntime === "gce"
+      ? new gcp.logging.Metric(`rhema-${stack}-worker-cron-ticks`, {
+          name: `${metricPrefix}_worker_cron_ticks`,
+          project,
+          filter: workerLines("[worker] billing."),
+          metricDescriptor: { metricKind: "DELTA", valueType: "INT64", unit: "1" },
+        })
+      : undefined;
   const uptimeAbsentPolicy = new gcp.monitoring.AlertPolicy(`rhema-${stack}-monitoring-absent`, {
     displayName: `monitoring silence — uptime/worker no-data (${stack})`,
     project,
@@ -531,20 +560,48 @@ export function createMonitoring(args: MonitoringArgs): {
           aggregations: [{ alignmentPeriod: "300s", perSeriesAligner: "ALIGN_COUNT" }],
         },
       })),
-      {
-        displayName: "worker billable-instance silence (dead worker)",
-        conditionAbsent: {
-          filter: pulumi.interpolate`metric.type="run.googleapis.com/container/billable_instance_time" AND resource.type="cloud_run_revision" AND resource.labels.service_name="${workerServiceName}"`,
-          duration: "900s",
-          trigger: { count: 1 },
-          aggregations: [{ alignmentPeriod: "300s", perSeriesAligner: "ALIGN_COUNT" }],
-        },
-      },
+      ...(workerRuntime === "gce"
+        ? [
+            // R8COST.1 (ADR-140) — a VM worker has no `billable_instance_time`. Two arms instead:
+            // (a) the MIG's VM stops reporting uptime (instance gone/stopped — autoheal normally
+            // replaces it inside this window); (b) the worker's hourly `[worker] billing.*` cron
+            // lines go quiet for two ticks — the container is dead or pg-boss is wedged even
+            // though the VM is up (the arm `billable_instance_time` could never see).
+            {
+              displayName: "worker VM uptime silence (dead worker VM)",
+              conditionAbsent: {
+                filter: `metric.type="compute.googleapis.com/instance/uptime" AND resource.type="gce_instance" AND metric.labels.instance_name=starts_with("rhema-${stack}-worker-")`,
+                duration: "900s",
+                trigger: { count: 1 },
+                aggregations: [{ alignmentPeriod: "300s", perSeriesAligner: "ALIGN_MEAN" }],
+              },
+            },
+            {
+              displayName: "worker hourly-cron log silence (dead or wedged worker)",
+              conditionAbsent: {
+                filter: `metric.type="logging.googleapis.com/user/${metricPrefix}_worker_cron_ticks" AND resource.type="gce_instance"`,
+                duration: "7200s",
+                trigger: { count: 1 },
+                aggregations: [{ alignmentPeriod: "3600s", perSeriesAligner: "ALIGN_COUNT" }],
+              },
+            },
+          ]
+        : [
+            {
+              displayName: "worker billable-instance silence (dead worker)",
+              conditionAbsent: {
+                filter: pulumi.interpolate`metric.type="run.googleapis.com/container/billable_instance_time" AND resource.type="cloud_run_revision" AND resource.labels.service_name="${workerServiceName}"`,
+                duration: "900s",
+                trigger: { count: 1 },
+                aggregations: [{ alignmentPeriod: "300s", perSeriesAligner: "ALIGN_COUNT" }],
+              },
+            },
+          ]),
     ],
     notificationChannels: channels,
     alertStrategy: { autoClose: "3600s" },
     enabled: true,
-  });
+  }, workerCronTicks ? { dependsOn: [workerCronTicks] } : undefined);
 
   // The §13.5 dashboard — one widget per probe signal's breach counter + the api request latency/error
   // tiles + the availability SLO tile (select_slo_health over the Slo resource, name interpolated after
@@ -568,7 +625,7 @@ export function createMonitoring(args: MonitoringArgs): {
                     timeSeriesQuery: {
                       timeSeriesFilter: {
                         filter:
-                          `metric.type="logging.googleapis.com/user/${METRIC.sloViolations}" resource.type="cloud_run_revision"`,
+                          `metric.type="logging.googleapis.com/user/${METRIC.sloViolations}" resource.type="${workerResourceType}"`,
                         aggregation: {
                           alignmentPeriod: "300s",
                           perSeriesAligner: "ALIGN_COUNT",
@@ -690,7 +747,7 @@ export function createMonitoring(args: MonitoringArgs): {
                     timeSeriesQuery: {
                       timeSeriesFilter: {
                         filter:
-                          `metric.type="logging.googleapis.com/user/${METRIC.sloWeekly}" resource.type="cloud_run_revision"`,
+                          `metric.type="logging.googleapis.com/user/${METRIC.sloWeekly}" resource.type="${workerResourceType}"`,
                         aggregation: {
                           alignmentPeriod: "86400s",
                           perSeriesAligner: "ALIGN_COUNT",
@@ -714,7 +771,7 @@ export function createMonitoring(args: MonitoringArgs): {
                     timeSeriesQuery: {
                       timeSeriesFilter: {
                         filter:
-                          `metric.type="logging.googleapis.com/user/${METRIC.sloWeeklyValue}" resource.type="cloud_run_revision"`,
+                          `metric.type="logging.googleapis.com/user/${METRIC.sloWeeklyValue}" resource.type="${workerResourceType}"`,
                         aggregation: {
                           alignmentPeriod: "604800s",
                           perSeriesAligner: "ALIGN_MEAN",

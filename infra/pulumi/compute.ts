@@ -12,12 +12,22 @@
 import * as gcp from "@pulumi/gcp";
 import * as pulumi from "@pulumi/pulumi";
 import * as tls from "@pulumi/tls";
-import { type StageConfig, type CloudRunServiceName } from "../config/stages";
+import { type StageConfig, type CloudRunServiceName, type WorkerRuntime } from "../config/stages";
 import type { Network } from "./network";
 import { EGRESS_PROXY_TAG, SANDBOX_TAG, GKE_MASTER_CIDR } from "./network";
 import { SERVICES, type Iam, type ServiceName } from "./iam";
 import type { Secrets } from "./secrets";
 import { buildProxyStartupScript } from "./proxy";
+import {
+  buildWorkerStartupScript,
+  renderWorkerEnvFile,
+  renderWorkerSecretEnv,
+  HEALTH_CHECK_RANGES,
+  WORKER_PORT,
+  WORKER_TAG,
+  WORKER_VALUE_SECRET_ENVS,
+  WORKER_VM_TARGET_SIZE,
+} from "./worker-vm";
 import { imageCleanupPolicies } from "./image-cleanup";
 
 export interface ComputeArgs {
@@ -153,6 +163,10 @@ export interface Compute {
   proxyVipAddress?: pulumi.Output<string>;
   /** ADR-138 — the reserved `proxy-ip` the pinned template binds (the direct-ip frontend's consumer address; undefined when unpinned). */
   proxyIpAddress?: pulumi.Output<string>;
+  /** R8COST.1 (ADR-140) — the VM worker's MIG; undefined while `workerRuntime` is `"cloud-run"`. */
+  workerGroup?: gcp.compute.InstanceGroupManager;
+  /** R8COST.1 (ADR-140) — the effective worker runtime (stage fact, or a preview's override). */
+  workerRuntime: WorkerRuntime;
   services: Partial<Record<ServiceName, gcp.cloudrunv2.Service>>;
   /** §12.1's convert Cloud Run Job (per-batch, no network, no DB) — executed by the caller, never served. */
   convertJob: gcp.cloudrunv2.Job;
@@ -862,7 +876,68 @@ export function createCompute(args: ComputeArgs): Compute {
 
   // --- Cloud Run services: placeholder image, per-service SA, VPC egress to the private-app tier. ----
   const services: Partial<Record<ServiceName, gcp.cloudrunv2.Service>> = {};
+  // R8COST.1 (ADR-140) — the worker's runtime: Cloud Run, the VM MIG below, or both (cutover).
+  const workerRuntime = cfg.workerRuntime;
+  // The worker's env that depends on resources created in the loop (the api/fetcher uris) or after
+  // the convert Job. A function so the Cloud Run worker (in the loop, after api + fetcher exist) and
+  // the VM worker (after the loop) build the SAME list — one env definition, two runtimes.
+  const workerLoopEnvs = (): pulumi.Input<gcp.types.input.cloudrunv2.ServiceTemplateContainerEnv>[] => [
+    // OPS.1 — the api's internal URL + the proxy base URL: on prod these come from
+    // `rhema:internalApiUrl`/`rhema:proxyBaseUrl` config (and the domains' api origin);
+    // on non-prod they self-wire to the api service's `*.run.app` uri (created earlier
+    // in the loop) and the proxy MIG's reserved internal IP. Same in-VPC reachability
+    // as prod — Cloud Run-to-Cloud Run rides Google's internal path.
+    ...(args.internalApiUrl || apiOrigin || services["api"]
+      ? [
+          {
+            name: "API_INTERNAL_URL",
+            value: args.internalApiUrl ?? apiOrigin ?? services["api"]!.uri,
+          },
+        ]
+      : []),
+    // ADR-138: with the direct-ip frontend there is no VIP, so the fallback is
+    // the pinned `proxy-ip` — prod self-wires too (no `rhema:proxyBaseUrl`
+    // in Pulumi.prod.yaml any more), so the env can never dangle at a
+    // literal: the Address resolves before the revision rolls.
+    // R6INF.2 (ADR-122 item 6) — the non-prod self-wire falls back to the
+    // ILB VIP (the endpoint the MIG sits behind), not the retained
+    // direct-path reservation; prod's `rhema:proxyBaseUrl` config wins.
+    ...(args.proxyBaseUrl || proxyVip || proxyIp
+      ? [
+          {
+            name: "ANTHROPIC_BASE_URL",
+            value:
+              args.proxyBaseUrl ??
+              pulumi.interpolate`http://${(proxyVip ?? proxyIp)!.address}:${proxyPort}`,
+          },
+        ]
+      : []),
+    // P1.15 — the ingestion wiring (evaluated here, not in `workerEnvs`, because the
+    // fetcher service + convert Job resources exist only once the loop reaches the
+    // worker). Each unset seam fails closed with a named reason (main.ts).
+    { name: "FETCHER_SERVICE_URL", value: services["fetcher"]!.uri },
+    { name: "USER_CONTENT_BUCKET", value: args.buckets["user-content"].name },
+    {
+      name: "CONVERT_JOB",
+      value: pulumi.interpolate`projects/${project}/locations/${region}/jobs/${convertJob.name}`,
+    },
+    { name: "CONVERT_JOB_ROOT", value: "/usercontent" },
+    // The reconstruction key secret NAME — same anthropic-api-key version the
+    // walkthrough generator points at (INGEST_MODEL_KEY_SECRET overrides).
+    ...(requires("anthropic-api-key")
+      ? [{ name: "INGEST_MODEL_KEY_SECRET", value: secretVersion(secrets.anthropicApiKey) }]
+      : []),
+    // R7DEP.1 (D-R7COPY.0-2) — the WALKTHROUGH_MODEL_KEY_SECRET binding is REMOVED:
+    // R7COPY.0/ADR-130 retired the only reader (the walkthrough generator), so the env
+    // was dead config on every deployed worker template. `ingest.reconstruct` keeps
+    // its own INGEST_MODEL_KEY_SECRET binding above; the worker's env.ts also retains
+    // the old name as a read-side legacy fallback, so no stage can lose the key it
+    // resolved before. Removing the binding is the whole point of the deploy diff —
+    // ADR-052's worker exception now narrows to `ingest.reconstruct` alone.
+  ];
   for (const svc of CLOUD_RUN_SERVICES) {
+    // R8COST.1 (ADR-140) — `"gce"` runs the worker ONLY on the VM MIG (below): no Cloud Run service.
+    if (svc === "worker" && workerRuntime === "gce") continue;
     // The worker consumes pg-boss + runs crons: it CANNOT scale to zero and needs CPU allocated OUTSIDE a
     // request (background work), so its stage posture is min-instances=1 + `instance` billing with its env
     // baked on. A tiny
@@ -883,7 +958,9 @@ export function createCompute(args: ComputeArgs): Compute {
       // Cloud Run v2 defaults deletionProtection=true, which BLOCKS a `pulumi destroy` of a dev/preview stack
       // (surfaced live 2026-09-04 — the teardown errored on all 7 services). Match the AlloyDB/GKE policy: only
       // prod is protected, so a dev/preview stack tears down cleanly to honor the cost-conscious mandate.
-      deletionProtection: cfg.kind === "prod",
+      // R8COST.1 (ADR-140) — the `"both"` cutover window lifts the worker's protection so the
+      // follow-on `"gce"` flip can delete it (protection is checked against the LIVE resource).
+      deletionProtection: cfg.kind === "prod" && !(isWorker && workerRuntime !== "cloud-run"),
       // `web` is internet-facing; everything else is reachable only via the internal/LB path.
       // SEC.2 (ADR-040) — prod's web is LB-only too: the penultimate-XFF client-IP derivation holds
       // ONLY when every request crossed the external LB (a direct run.app hit lets the caller control
@@ -919,65 +996,7 @@ export function createCompute(args: ComputeArgs): Compute {
                 ? { limits: { cpu: posture.resources.cpu, memory: posture.resources.memory } }
                 : {}),
             },
-            ...(isWorker
-              ? {
-                  envs: [
-                    ...workerEnvs,
-                    // OPS.1 — the api's internal URL + the proxy base URL: on prod these come from
-                    // `rhema:internalApiUrl`/`rhema:proxyBaseUrl` config (and the domains' api origin);
-                    // on non-prod they self-wire to the api service's `*.run.app` uri (created earlier
-                    // in this loop) and the proxy MIG's reserved internal IP. Same in-VPC reachability
-                    // as prod — Cloud Run-to-Cloud Run rides Google's internal path.
-                    ...(args.internalApiUrl || apiOrigin || services["api"]
-                      ? [
-                          {
-                            name: "API_INTERNAL_URL",
-                            value: args.internalApiUrl ?? apiOrigin ?? services["api"]!.uri,
-                          },
-                        ]
-                      : []),
-                    // ADR-138: with the direct-ip frontend there is no VIP, so the fallback is
-                    // the pinned `proxy-ip` — prod self-wires too (no `rhema:proxyBaseUrl`
-                    // in Pulumi.prod.yaml any more), so the env can never dangle at a
-                    // literal: the Address resolves before the revision rolls.
-                    // R6INF.2 (ADR-122 item 6) — the non-prod self-wire falls back to the
-                    // ILB VIP (the endpoint the MIG sits behind), not the retained
-                    // direct-path reservation; prod's `rhema:proxyBaseUrl` config wins.
-                    ...(args.proxyBaseUrl || proxyVip || proxyIp
-                      ? [
-                          {
-                            name: "ANTHROPIC_BASE_URL",
-                            value:
-                              args.proxyBaseUrl ??
-                              pulumi.interpolate`http://${(proxyVip ?? proxyIp)!.address}:${proxyPort}`,
-                          },
-                        ]
-                      : []),
-                    // P1.15 — the ingestion wiring (evaluated here, not in `workerEnvs`, because the
-                    // fetcher service + convert Job resources exist only once this loop reaches the
-                    // worker). Each unset seam fails closed with a named reason (main.ts).
-                    { name: "FETCHER_SERVICE_URL", value: services["fetcher"]!.uri },
-                    { name: "USER_CONTENT_BUCKET", value: args.buckets["user-content"].name },
-                    {
-                      name: "CONVERT_JOB",
-                      value: pulumi.interpolate`projects/${project}/locations/${region}/jobs/${convertJob.name}`,
-                    },
-                    { name: "CONVERT_JOB_ROOT", value: "/usercontent" },
-                    // The reconstruction key secret NAME — same anthropic-api-key version the
-                    // walkthrough generator points at (INGEST_MODEL_KEY_SECRET overrides).
-                    ...(requires("anthropic-api-key")
-                      ? [{ name: "INGEST_MODEL_KEY_SECRET", value: secretVersion(secrets.anthropicApiKey) }]
-                      : []),
-                    // R7DEP.1 (D-R7COPY.0-2) — the WALKTHROUGH_MODEL_KEY_SECRET binding is REMOVED:
-                    // R7COPY.0/ADR-130 retired the only reader (the walkthrough generator), so the env
-                    // was dead config on every deployed worker template. `ingest.reconstruct` keeps
-                    // its own INGEST_MODEL_KEY_SECRET binding above; the worker's env.ts also retains
-                    // the old name as a read-side legacy fallback, so no stage can lose the key it
-                    // resolved before. Removing the binding is the whole point of the deploy diff —
-                    // ADR-052's worker exception now narrows to `ingest.reconstruct` alone.
-                  ],
-                }
-              : {}),
+            ...(isWorker ? { envs: [...workerEnvs, ...workerLoopEnvs()] } : {}),
             // PRB.11 — the api reaches the isolated export container at EXPORT_SERVICE_URL (the export
             // service is created first in CLOUD_RUN_SERVICES so its uri resolves here).
             // PRB.13 — `signup.mode` (REQ-BETA-19 amended) deploys to BOTH consumers from the one stage
@@ -1234,6 +1253,135 @@ export function createCompute(args: ComputeArgs): Compute {
       // artifact the program does not manage (template.scaling is the managed surface).
       // Declared unmanaged so a no-change preview reports 0 updates.
       ignoreChanges: ["scaling"],
+    });
+  }
+
+  // --- R8COST.1 (ADR-140) — the VM worker: a size-1 zonal MIG of COS VMs running the SAME worker
+  // image with the SAME env as the Cloud Run worker, on the private-app subnet (Cloud NAT for
+  // Stripe/Resend/the GKE endpoint; the Cloud SQL private IP; Private Google Access for SM/AR).
+  // Exists in `"both"` (cutover soak, alongside Cloud Run) and `"gce"` (sole worker). Sized so its
+  // vCPU lands inside the idle half of the E2 commitment (stages.ts `WorkerVmPosture`).
+  let workerGroup: gcp.compute.InstanceGroupManager | undefined;
+  if (workerRuntime !== "cloud-run") {
+    const workerSa = iam.serviceAccounts["worker"];
+    const allWorkerEnvs = [...workerEnvs, ...workerLoopEnvs()] as gcp.types.input.cloudrunv2.ServiceTemplateContainerEnv[];
+    const plainEnv: pulumi.Output<[string, string]>[] = [];
+    const secretEnv: pulumi.Output<[string, string]>[] = [];
+    const vmSecretPrereqs: pulumi.Resource[] = [];
+    for (const e of allWorkerEnvs) {
+      const envName = e.name as string; // every worker env name is a literal (asserted by renderers)
+      const ref = (e.valueSource as gcp.types.input.cloudrunv2.ServiceTemplateContainerEnvValueSource | undefined)
+        ?.secretKeyRef as gcp.types.input.cloudrunv2.ServiceTemplateContainerEnvValueSourceSecretKeyRef | undefined;
+      if (ref) {
+        // A Cloud Run secretKeyRef → the same Secret Manager version, as a resource NAME.
+        secretEnv.push(
+          pulumi.all([envName, ref.secret, ref.version ?? "latest"]).apply(
+            ([n, s, v]) => [n, `projects/${project}/secrets/${s}/versions/${v}`] as [string, string],
+          ),
+        );
+      } else if ((WORKER_VALUE_SECRET_ENVS as readonly string[]).includes(envName)) {
+        // A credential that Cloud Run carried as a plain (Pulumi-secret config) env value — prod's
+        // SYSTEM_DATABASE_URL. Metadata is readable by `compute.instances.get`, so it never rides
+        // there: the program writes it to a stack-owned Secret Manager secret only the worker SA
+        // can read, and the VM resolves the pinned version at boot.
+        const slug = envName.toLowerCase().replace(/_/g, "-");
+        const sec = new gcp.secretmanager.Secret(name(`worker-env-${slug}`), {
+          secretId: `rhema-${stack}-worker-env-${slug}`,
+          replication: { auto: {} },
+        });
+        const ver = new gcp.secretmanager.SecretVersion(name(`worker-env-${slug}-v`), {
+          secret: sec.id,
+          secretData: pulumi.secret(e.value as pulumi.Input<string>),
+        });
+        const grant = new gcp.secretmanager.SecretIamMember(name(`worker-reads-env-${slug}`), {
+          secretId: sec.id,
+          role: "roles/secretmanager.secretAccessor",
+          member: pulumi.interpolate`serviceAccount:${workerSa.email}`,
+        });
+        vmSecretPrereqs.push(ver, grant);
+        secretEnv.push(ver.name.apply((v) => [envName, v] as [string, string]));
+      } else {
+        plainEnv.push(pulumi.output(e.value ?? "").apply((v) => [envName, v] as [string, string]));
+      }
+    }
+    // COS needs to write the container's logs (the SLO log metrics read them) and to pull the image
+    // from Artifact Registry itself — both implicit on Cloud Run, explicit on a VM.
+    const vmIam = (["roles/logging.logWriter", "roles/artifactregistry.reader"] as const).map(
+      (role) =>
+        new gcp.projects.IAMMember(name(`worker-vm-${role.split("/")[1]!.replace(/\./g, "-")}`), {
+          project,
+          role,
+          member: pulumi.interpolate`serviceAccount:${workerSa.email}`,
+        }),
+    );
+    // Health-check probers reach the worker's health port (the custom VPC has no allow-internal).
+    new gcp.compute.Firewall(name("worker-health"), {
+      network: network.network.id,
+      direction: "INGRESS",
+      priority: 1000,
+      sourceRanges: [...HEALTH_CHECK_RANGES],
+      allows: [{ protocol: "tcp", ports: [String(WORKER_PORT)] }],
+      targetTags: [WORKER_TAG],
+      description: "R8COST.1 (ADR-140): GCP health-check probers reach the VM worker's health port.",
+    });
+    const workerTemplate = new gcp.compute.InstanceTemplate(name("worker-tmpl"), {
+      machineType: cfg.workerVm.machineType,
+      tags: [WORKER_TAG],
+      disks: [
+        {
+          sourceImage: "projects/cos-cloud/global/images/family/cos-stable",
+          boot: true,
+          autoDelete: true,
+          diskSizeGb: cfg.workerVm.bootDiskSizeGb,
+          diskType: "pd-balanced",
+        },
+      ],
+      // No external IP: egress rides Cloud NAT on the private-app subnet (the proxy VM's posture).
+      networkInterfaces: [{ subnetwork: network.subnets["private-app"].id }],
+      serviceAccount: { email: workerSa.email, scopes: ["https://www.googleapis.com/auth/cloud-platform"] },
+      shieldedInstanceConfig: { enableSecureBoot: true, enableIntegrityMonitoring: true, enableVtpm: true },
+      metadata: {
+        "startup-script": buildWorkerStartupScript(),
+        "worker-image": imageFor("worker"),
+        "worker-port": String(WORKER_PORT),
+        "worker-env": pulumi.all(plainEnv).apply((pairs) => renderWorkerEnvFile(pairs)),
+        "worker-secret-env": pulumi.all(secretEnv).apply((pairs) => renderWorkerSecretEnv(pairs)),
+        // COS ships container stdout to Cloud Logging only when asked (the proxy VM's logs never
+        // reach it) — the worker's `[slo]` lines feed the SLO log metrics, so it must.
+        "google-logging-enabled": "true",
+      },
+      labels: { "rhema-role": "worker" },
+    }, { dependsOn: [...containerPrereqs, ...vmSecretPrereqs, ...vmIam] });
+    const workerHealth = new gcp.compute.HealthCheck(name("worker-health-check"), {
+      // main.ts binds the health port LAST (after the eager k8s import + pg-boss start), so a 200
+      // means the worker is genuinely up. Generous thresholds: one slow tick never recycles a VM.
+      httpHealthCheck: { port: WORKER_PORT, requestPath: "/" },
+      checkIntervalSec: 30,
+      timeoutSec: 10,
+      healthyThreshold: 1,
+      unhealthyThreshold: 6,
+    });
+    workerGroup = new gcp.compute.InstanceGroupManager(name("worker-mig"), {
+      // Same zone as Cloud SQL's primary and the GKE cluster (us-central1-a).
+      zone: pulumi.interpolate`${region}-a`,
+      baseInstanceName: name("worker"),
+      versions: [{ instanceTemplate: workerTemplate.id }],
+      targetSize: WORKER_VM_TARGET_SIZE,
+      namedPorts: [{ name: "health", port: WORKER_PORT }],
+      // Boot = image pull + the eager k8s import + pg-boss start; the delay covers it before autoheal.
+      autoHealingPolicies: { healthCheck: workerHealth.id, initialDelaySec: 300 },
+      // A template change (image re-pin, env change) surges a NEW worker before the old one stops:
+      // two workers briefly is the Cloud Run revision-overlap shape the worker already tolerates.
+      updatePolicy: {
+        type: "PROACTIVE",
+        minimalAction: "REPLACE",
+        replacementMethod: "SUBSTITUTE",
+        maxSurgeFixed: 1,
+        maxUnavailableFixed: 0,
+      },
+      // `up` fails if the new worker never turns healthy — a bad template cannot land silently.
+      waitForInstances: true,
+      waitForInstancesStatus: "STABLE",
     });
   }
 
@@ -1548,6 +1696,9 @@ export function createCompute(args: ComputeArgs): Compute {
     proxyGroup,
     proxyVipAddress: proxyVip?.address,
     proxyIpAddress: proxyIp?.address,
+    /** R8COST.1 (ADR-140) — the VM worker MIG (`"both"`/`"gce"` only). */
+    workerGroup,
+    workerRuntime,
     services,
     convertJob,
     convertSvc,

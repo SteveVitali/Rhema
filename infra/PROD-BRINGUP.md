@@ -208,6 +208,11 @@ runbook is exactly how `collabDatabaseUrl` drifted):
   stack should require (validated fail-closed against the known id set): the Stripe posture
   stage's `stripe-secret` opt-in so `requires("stripe-secret")` wires `STRIPE_SECRET_KEY_NAME`
   on api + worker only on stacks that ask. Prod refuses it.
+- `rhema:workerRuntime` — R8COST.1 (ADR-140) NON-PROD-only override of the worker's runtime
+  (`cloud-run` | `both` | `gce`; plain config): a preview soaks the VM worker MIG without editing
+  the shared preview fact. Prod refuses it — prod's runtime is the `STAGES.prod.workerRuntime`
+  stage fact, flipped `cloud-run` → `both` → `gce` one `up` at a time (runbook:
+  `docs/ops/worker-vm.md`).
 - `rhema:nonprodStripeVersion` — R6POST.2's NON-PROD reference config under the RH-29 shape
   (PLAIN, a version number): `preview-stack.mjs stripe-pull` pins the newest ENABLED version of
   the shared SM `rhema-nonprod-stripe-secret` (a test-mode `sk_test` — never a prod key,
