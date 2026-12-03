@@ -1353,8 +1353,9 @@ export function createCompute(args: ComputeArgs): Compute {
       labels: { "rhema-role": "worker" },
     }, { dependsOn: [...containerPrereqs, ...vmSecretPrereqs, ...vmIam] });
     const workerHealth = new gcp.compute.HealthCheck(name("worker-health-check"), {
-      // main.ts binds the health port LAST (after the eager k8s import + pg-boss start), so a 200
-      // means the worker is genuinely up. Generous thresholds: one slow tick never recycles a VM.
+      // main.ts binds the health port FIRST (an always-200 server, before DB/pg-boss init), so this
+      // autoheals a dead/hung process or VM, not a wedged consumer — the `"gce"` cron-line-absence
+      // alert (monitoring.ts) covers that. Generous thresholds: one slow tick never recycles a VM.
       httpHealthCheck: { port: WORKER_PORT, requestPath: "/" },
       checkIntervalSec: 30,
       timeoutSec: 10,

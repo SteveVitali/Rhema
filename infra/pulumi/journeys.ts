@@ -121,6 +121,12 @@ export function createJourneys(args: JourneysArgs): void {
       "Least-privilege grant for the nightly preview-orphan-sweep gcs-bucket arm " +
       "(scripts/live/preview-orphan-sweep.mjs): project-level bucket names only — no object access.",
     permissions: ["storage.buckets.list"],
+  }, {
+    // R8COST.1 (live finding, pr-446 2026-12-03): the role is PROJECT-global — every preview `up`
+    // adopts it into that stack's state, so without this a preview `destroy` deletes the role the
+    // prod/CI binding below names (the nightly sweep's bucket-list arm then 403s until prod's next
+    // `up` undeletes it). Retained like every other journeys resource.
+    retainOnDelete: true,
   });
   new gcp.projects.IAMMember(
     "ci-preview-sweep-buckets-list",

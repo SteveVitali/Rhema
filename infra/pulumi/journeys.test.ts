@@ -47,3 +47,14 @@ describe("preview-orphan sweep — CI principal read grants", () => {
     expect(SRC).not.toContain("roles/owner");
   });
 });
+
+describe("R8COST.1 — every journeys resource survives a stack teardown", () => {
+  it("each `new gcp.*` resource carries retainOnDelete (the role/grants are project-global, adopted by every stack)", () => {
+    const starts = [...SRC.matchAll(/new gcp\.[A-Za-z.]+\(/g)].map((m) => m.index ?? 0);
+    expect(starts.length).toBeGreaterThan(0);
+    starts.forEach((start, i) => {
+      const block = SRC.slice(start, starts[i + 1] ?? SRC.length);
+      expect(block, SRC.slice(start, start + 80)).toContain("retainOnDelete: true");
+    });
+  });
+});

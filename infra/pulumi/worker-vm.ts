@@ -16,7 +16,11 @@ import type { WorkerRuntime } from "../config/stages";
 export const WORKER_CONTAINER_NAME = "rhema-worker";
 /** The network tag the health-check ingress rule targets. */
 export const WORKER_TAG = "rhema-worker";
-/** The worker's health port (main.ts binds `PORT` last — healthy only once boot completes). */
+/**
+ * The worker's health port. main.ts binds `PORT` FIRST (an always-200 server, before the DB/pg-boss
+ * init — the Cloud Run startup-probe shape), so a 200 proves the process is up, not that pg-boss
+ * consumes; the `"gce"` cron-line-absence policy (monitoring.ts) covers a wedged-but-alive worker.
+ */
 export const WORKER_PORT = 8080;
 /**
  * The VM worker MIG's size: ONE worker. pg-boss is multi-consumer safe, but the worker's load is a

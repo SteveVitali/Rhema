@@ -52,6 +52,15 @@ export const LOG_MARKERS = ["building GKE launcher", "launch attempt", "timeout 
 export const LAUNCH_BUDGET_MS = 60_000;
 const WATCH_TIMEOUT_MS = 600_000; // > the ~9 min D-P0.15h-3 hang — a red iteration must be SEEN
 const REVISION_WAIT_MS = 300_000;
+/**
+ * R8COST.1 (ADR-140) — the worker runtimes the driver can aim at. `gce` = the VM worker MIG: its
+ * per-iteration cold process is an instance RESET (re-runs the COS startup script — secret
+ * resolution, image pull, container start — then a fresh Node process), its readiness is the
+ * worker's own `pg-boss started` boot line, and its log stream is `cos_containers`.
+ */
+export const WORKER_RUNTIMES = ["cloud-run", "gce"];
+/** The worker boot line that means pg-boss is consuming (apps/worker/src/main.ts). */
+export const GCE_READY_MARKER = "[worker] startup: pg-boss started";
 
 export function parseArgs(argv) {
   const args = {
@@ -66,6 +75,7 @@ export function parseArgs(argv) {
     dryRun: false,
     fixturePrefix: "r6soak",
     from: 1,
+    runtime: "cloud-run",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -80,6 +90,7 @@ export function parseArgs(argv) {
     else if (a === "--out") args.out = next();
     else if (a === "--fixture-prefix") args.fixturePrefix = next();
     else if (a === "--dry-run") args.dryRun = true;
+    else if (a === "--runtime") args.runtime = next();
     else throw new Error(`worker-soak: unknown arg '${a}'`);
   }
   if (!/^pr-\d+$/.test(args.stack ?? "")) {
@@ -90,6 +101,9 @@ export function parseArgs(argv) {
   }
   if (!(args.from >= 1 && args.from <= args.iterations)) {
     throw new Error(`worker-soak: --from must be 1..${args.iterations} (got ${args.from})`);
+  }
+  if (!WORKER_RUNTIMES.includes(args.runtime)) {
+    throw new Error(`worker-soak: --runtime must be one of ${WORKER_RUNTIMES.join("|")} (got '${args.runtime}')`);
   }
   return args;
 }
@@ -204,24 +218,128 @@ async function waitForRevision(args, svc, previous, g, sleep) {
   throw new Error(`worker-soak: revision never rolled (still ${previous}) after ${args.revisionWaitMs}ms`);
 }
 
-/** The worker log lines carrying the failure-mode markers inside [fromIso, now]. */
-function workerLogMarkers(args, svc, fromIso, g = gcloud) {
-  const filter =
-    `resource.type="cloud_run_revision" AND resource.labels.service_name="${svc}" ` +
-    `AND timestamp>="${fromIso}"`;
+/**
+ * The Logging filter for the worker's stdout from `fromIso` on. Cloud Run: the autonamed service.
+ * gce: the VM's `cos_containers` stream, pinned to the soak's own INSTANCE id (the container name
+ * alone would also match any other stack's VM worker in the project).
+ */
+export function workerLogFilter(args, target, fromIso) {
+  if (args.runtime === "gce") {
+    return (
+      `resource.type="gce_instance" AND resource.labels.instance_id="${target.instanceId}" AND ` +
+      `logName="projects/${args.project}/logs/cos_containers" AND ` +
+      `jsonPayload."cos.googleapis.com/container_name"="rhema-worker" AND timestamp>="${fromIso}"`
+    );
+  }
+  return `resource.type="cloud_run_revision" AND resource.labels.service_name="${target}" AND timestamp>="${fromIso}"`;
+}
+
+/** The text of each `logging read --format json` entry (Cloud Run: textPayload; COS: jsonPayload.message). */
+export function logLines(entries, runtime) {
+  return entries
+    .map((e) => (runtime === "gce" ? e?.jsonPayload?.message : e?.textPayload) ?? "")
+    .map((l) => String(l).replace(/\n$/, ""))
+    .filter(Boolean);
+}
+
+function readWorkerLines(args, target, fromIso, g = gcloud) {
   const r = g(
-    ["logging", "read", filter, "--project", args.project, "--format", "json", "--limit", "500"],
+    ["logging", "read", workerLogFilter(args, target, fromIso), "--project", args.project,
+     "--format", "json", "--limit", "500"],
     { capture: true },
   );
   if (r.status !== 0) return [];
-  let entries = [];
   try {
-    entries = JSON.parse(r.stdout);
+    return logLines(JSON.parse(r.stdout), args.runtime);
   } catch {
     return [];
   }
-  const lines = entries.map((e) => e.textPayload ?? "").filter(Boolean);
-  return lines.filter((l) => LOG_MARKERS.some((m) => l.includes(m)));
+}
+
+/** The worker log lines carrying the failure-mode markers inside [fromIso, now]. */
+function workerLogMarkers(args, target, fromIso, g = gcloud) {
+  return readWorkerLines(args, target, fromIso, g).filter((l) => LOG_MARKERS.some((m) => l.includes(m)));
+}
+
+/** The VM worker MIG's name from `compute instance-groups managed list --format json` (exactly one). */
+export function workerMigName(listJson, stack) {
+  let rows = [];
+  try {
+    rows = JSON.parse(listJson);
+  } catch {
+    return null;
+  }
+  const names = rows
+    .map((r) => r?.name ?? "")
+    .filter((n) => new RegExp(`^rhema-${stack}-worker-mig(-[0-9a-f]+)?$`).test(n));
+  return names.length === 1 ? names[0] : null;
+}
+
+/** gce: the MIG → its one instance → that instance's numeric id (the log selector's key). */
+function resolveGceTarget(args, g = gcloud) {
+  const zone = `${args.region}-a`;
+  const list = g(
+    ["compute", "instance-groups", "managed", "list", "--project", args.project,
+     "--filter", `name~^rhema-${args.stack}-worker-mig`, "--format", "json"],
+    { capture: true },
+  );
+  if (list.status !== 0) return null;
+  const mig = workerMigName(list.stdout, args.stack);
+  if (!mig) return null;
+  const inst = g(
+    ["compute", "instance-groups", "managed", "list-instances", mig, "--zone", zone,
+     "--project", args.project, "--format", "json"],
+    { capture: true },
+  );
+  if (inst.status !== 0) return null;
+  let rows = [];
+  try {
+    rows = JSON.parse(inst.stdout);
+  } catch {
+    return null;
+  }
+  if (rows.length !== 1) return null;
+  const instance = String(rows[0].instance ?? "").split("/").pop();
+  const health = rows[0].instanceHealth?.[0]?.detailedHealthState ?? null;
+  const d = g(
+    ["compute", "instances", "describe", instance, "--zone", zone, "--project", args.project,
+     "--format", "json"],
+    { capture: true },
+  );
+  if (d.status !== 0) return null;
+  let desc = {};
+  try {
+    desc = JSON.parse(d.stdout);
+  } catch {
+    return null;
+  }
+  return {
+    mig,
+    instance,
+    zone,
+    instanceId: String(desc.id ?? ""),
+    machineType: String(desc.machineType ?? "").split("/").pop(),
+    status: desc.status ?? null,
+    health,
+  };
+}
+
+/** gce: reset the VM (a fresh boot + process), then wait for the worker's own pg-boss-ready line. */
+async function resetAndWaitReady(args, target, g, sleep) {
+  const resetAt = new Date().toISOString();
+  const r = g(
+    ["compute", "instances", "reset", target.instance, "--zone", target.zone, "--project", args.project],
+    { capture: true },
+  );
+  if (r.status !== 0) throw new Error(`worker-soak: instance reset failed for ${target.instance}`);
+  const deadline = Date.now() + args.revisionWaitMs;
+  while (Date.now() < deadline) {
+    await sleep(10_000);
+    if (readWorkerLines(args, target, resetAt, g).some((l) => l.includes(GCE_READY_MARKER))) {
+      return { resetAt, readyAt: new Date().toISOString() };
+    }
+  }
+  throw new Error(`worker-soak: ${target.instance} never logged '${GCE_READY_MARKER}' within ${args.revisionWaitMs}ms of reset`);
 }
 
 async function seedFixture(db, args) {
@@ -325,11 +443,19 @@ export async function soak(args, io = {}) {
   try {
     if (ownBoss) await boss.start();
     if (io.db == null) await pool.query("select 1");
-    const svc = io.workerService ?? resolveWorkerService(args, g);
-    if (!svc) throw new Error(`worker-soak: could not resolve exactly one rhema-${args.stack}-worker* service — is the stack up?`);
-    const base = workerRevisionState(args, svc, g);
-    if (!base) throw new Error(`worker-soak: ${svc} not found/ready — is the stack up?`);
-    log(`[soak] worker ${svc} @ ${base.latestReady} cpu=${base.cpu} mem=${base.memory}`);
+    const gce = args.runtime === "gce";
+    let svc;
+    if (gce) {
+      svc = io.workerTarget ?? resolveGceTarget(args, g);
+      if (!svc) throw new Error(`worker-soak: could not resolve exactly one rhema-${args.stack}-worker-mig* instance — is the stack up with workerRuntime gce?`);
+      log(`[soak] worker VM ${svc.instance} (${svc.mig}) ${svc.machineType} status=${svc.status} health=${svc.health}`);
+    } else {
+      svc = io.workerService ?? resolveWorkerService(args, g);
+      if (!svc) throw new Error(`worker-soak: could not resolve exactly one rhema-${args.stack}-worker* service — is the stack up?`);
+      const base = workerRevisionState(args, svc, g);
+      if (!base) throw new Error(`worker-soak: ${svc} not found/ready — is the stack up?`);
+      log(`[soak] worker ${svc} @ ${base.latestReady} cpu=${base.cpu} mem=${base.memory}`);
+    }
     if (args.dryRun) {
       log("[soak] dry-run — preconditions green (service reachable, db connected, boss started); no iterations sent");
       return { verdict: "dry-run", records: [] };
@@ -337,16 +463,23 @@ export async function soak(args, io = {}) {
     const ids = await seedFixture(pool, args);
     for (let i = args.from ?? 1; i <= args.iterations; i++) {
       const iter = { iteration: i, runId: fixtureIds(args, i).runId };
-      const prev = workerRevisionState(args, svc, g)?.latestReady ?? null;
-      const upd = g(
-        ["run", "services", "update", svc, "--project", args.project,
-         "--region", args.region, "--update-env-vars", `RHEMA_SOAK_ITER=${i}`],
-        { capture: true },
-      );
-      if (upd.status !== 0) throw new Error(`worker-soak: revision bump failed for iteration ${i}`);
-      const rolled = await waitForRevision(args, svc, prev, g, sleep);
-      iter.revision = rolled.latestReady;
-      log(`[soak] iter ${i}: cold instance on ${iter.revision}`);
+      if (gce) {
+        const ready = await resetAndWaitReady(args, svc, g, sleep);
+        iter.revision = `${svc.instance}@reset:${ready.resetAt}`;
+        iter.readyAt = ready.readyAt;
+        log(`[soak] iter ${i}: fresh VM boot, pg-boss ready at ${ready.readyAt}`);
+      } else {
+        const prev = workerRevisionState(args, svc, g)?.latestReady ?? null;
+        const upd = g(
+          ["run", "services", "update", svc, "--project", args.project,
+           "--region", args.region, "--update-env-vars", `RHEMA_SOAK_ITER=${i}`],
+          { capture: true },
+        );
+        if (upd.status !== 0) throw new Error(`worker-soak: revision bump failed for iteration ${i}`);
+        const rolled = await waitForRevision(args, svc, prev, g, sleep);
+        iter.revision = rolled.latestReady;
+        log(`[soak] iter ${i}: cold instance on ${iter.revision}`);
+      }
       await seedQueuedRun(pool, { ...ids, runId: iter.runId });
       runIds.push(iter.runId);
       const sentAt = new Date();
