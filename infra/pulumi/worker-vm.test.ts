@@ -15,7 +15,7 @@ import {
   renderWorkerEnvFile,
   renderWorkerSecretEnv,
   workerLogSelector,
-  WORKER_CONTAINER_NAME,
+  workerContainerName,
   WORKER_VALUE_SECRET_ENVS,
 } from "./worker-vm.js";
 
@@ -70,7 +70,7 @@ describe("renderWorkerSecretEnv", () => {
 describe("workerLogSelector", () => {
   it("cloud-run and the soak window read Cloud Run's textPayload on the service", () => {
     for (const rt of ["cloud-run", "both"] as const) {
-      const s = workerLogSelector(rt, "proj", "rhema-prod-worker-abc");
+      const s = workerLogSelector(rt, "proj", "rhema-prod-worker-abc", "prod");
       expect(s.resourceType).toBe("cloud_run_revision");
       expect(s.textField).toBe("textPayload");
       expect(s.baseFilter).toContain('resource.labels.service_name="rhema-prod-worker-abc"');
@@ -78,18 +78,32 @@ describe("workerLogSelector", () => {
   });
 
   it("gce reads the COS container stream as jsonPayload.message, keyed by container name", () => {
-    const s = workerLogSelector("gce", "proj", "ignored");
+    const s = workerLogSelector("gce", "proj", "ignored", "prod");
     expect(s.resourceType).toBe("gce_instance");
     expect(s.textField).toBe("jsonPayload.message");
     expect(s.baseFilter).toContain('logName="projects/proj/logs/cos_containers"');
     expect(s.baseFilter).toContain(
-      `jsonPayload."cos.googleapis.com/container_name"="${WORKER_CONTAINER_NAME}"`,
+      'jsonPayload."cos.googleapis.com/container_name"="rhema-prod-worker"',
     );
+  });
+
+  it("is stack-scoped: a preview VM worker's lines never match prod's selector", () => {
+    expect(workerContainerName("prod")).toBe("rhema-prod-worker");
+    expect(workerContainerName("pr-446")).toBe("rhema-pr-446-worker");
+    const prod = workerLogSelector("gce", "proj", "x", "prod").baseFilter;
+    const pr = workerLogSelector("gce", "proj", "x", "pr-446").baseFilter;
+    expect(prod).not.toBe(pr);
+    // exact match (`=`), never a substring (`:`) — `rhema-prod-worker` must not prefix-match others
+    expect(prod).toContain('container_name"="rhema-prod-worker"');
   });
 });
 
 /** Run the real startup script with stub `curl`/`docker`/`shred` on PATH. */
-function runScript(opts: { secretEnv: string; secrets: Record<string, string> }) {
+function runScript(opts: {
+  secretEnv: string;
+  secrets: Record<string, string>;
+  omitAttrs?: string[];
+}) {
   const dir = mkdtempSync(join(tmpdir(), "worker-vm-"));
   const bin = join(dir, "bin");
   const envdir = join(dir, "run");
@@ -97,9 +111,11 @@ function runScript(opts: { secretEnv: string; secrets: Record<string, string> })
   const attrs: Record<string, string> = {
     "worker-image": "us-central1-docker.pkg.dev/p/r/worker@sha256:abc",
     "worker-port": "8080",
+    "worker-container": "rhema-prod-worker",
     "worker-env": "A=1\nB=two words\n",
     "worker-secret-env": opts.secretEnv,
   };
+  for (const k of opts.omitAttrs ?? []) delete attrs[k];
   for (const [k, v] of Object.entries(attrs)) writeFileSync(join(dir, `attr-${k}`), v);
   for (const [ref, val] of Object.entries(opts.secrets)) {
     writeFileSync(join(dir, `sm-${ref.replace(/\//g, "_")}`), Buffer.from(val).toString("base64"));
@@ -174,9 +190,7 @@ describe("buildWorkerStartupScript — executed", () => {
       "login -u oauth2accesstoken --password-stdin https://us-central1-docker.pkg.dev",
     );
     expect(r.docker).toContain("pull us-central1-docker.pkg.dev/p/r/worker@sha256:abc");
-    expect(r.docker).toContain(
-      `run -d --name ${WORKER_CONTAINER_NAME} --restart always --env-file`,
-    );
+    expect(r.docker).toContain("run -d --name rhema-prod-worker --restart always --env-file");
     expect(r.docker).toContain("-p 8080:8080");
     // no secret value ever reaches a docker argv
     expect(r.docker).not.toContain("s3cr3t");
@@ -186,6 +200,12 @@ describe("buildWorkerStartupScript — executed", () => {
     const r = runScript({ secretEnv: "", secrets: {} });
     expect(r.status).toBe(0);
     expect(r.envSeen).toBe("A=1\nB=two words\nPORT=8080\n");
+  });
+
+  it("fails closed — no container — without its stack-scoped container name", () => {
+    const r = runScript({ secretEnv: "", secrets: {}, omitAttrs: ["worker-container"] });
+    expect(r.status).not.toBe(0);
+    expect(r.docker).not.toContain("run -d");
   });
 
   it("fails closed — no container — when a secret reference does not resolve", () => {

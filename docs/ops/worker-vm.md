@@ -31,7 +31,9 @@ credentials for `rhema-507501`, and an operator authorization for the prod `up`s
 - `gcloud compute instance-groups managed list-instances <workerGroupName> --zone us-central1-a`:
   one instance, `RUNNING`, health `HEALTHY`.
 - Logs: `resource.type="gce_instance" AND logName="projects/rhema-507501/logs/cos_containers" AND
-  jsonPayload."cos.googleapis.com/container_name"="rhema-worker"`. Expect the boot lines through
+  jsonPayload."cos.googleapis.com/container_name"="rhema-<stack>-worker"` (prod: `rhema-prod-worker`;
+  the name is stack-scoped so a preview VM worker never feeds prod's metrics — before 2026-12-04 it
+  was the shared `rhema-worker`). Expect the boot lines through
   `[worker] startup: pg-boss started; creating queues`, then the hourly `[worker] billing.period-tick` / `billing.auto-reload`, then `[slo]` sweep lines.
 - The startup script's own line, `worker-startup: started sha256:…`, is in the serial console
   (`gcloud compute instances get-serial-port-output`). It never prints a secret value.

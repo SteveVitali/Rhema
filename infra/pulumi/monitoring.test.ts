@@ -152,15 +152,16 @@ describe("R6OPS.2 ops-alert NotificationChannel (F-R6OPS.1-1)", () => {
   });
 
   it("is referenced by every AlertPolicy — route-5xx, per-signal SLO, burn-rate, uptime, absence", () => {
-    // Five AlertPolicy construction sites exist: route-5xx + the SLO_ALERT_SIGNALS map + the
+    // Six AlertPolicy construction sites exist: route-5xx + the SLO_ALERT_SIGNALS map + the
     // RH-20 burn-rate policy + the RH-22 uptime-failure policy + the RH-22 no-data/absence
-    // policy. Every one must carry the derived `channels` binding verbatim.
-    expect(SRC.match(/new gcp\.monitoring\.AlertPolicy/g)).toHaveLength(5);
+    // policy + the R8COST.1 worker launch-failure tripwire. Every one must carry the derived
+    // `channels` binding verbatim.
+    expect(SRC.match(/new gcp\.monitoring\.AlertPolicy/g)).toHaveLength(6);
     expect(policyBlock).toContain("notificationChannels: channels");
     expect(sloPolicyBlock).toContain("notificationChannels: channels");
     // No policy site may bind an empty literal or a hand-rolled channel list.
     expect(SRC).not.toContain("notificationChannels: []");
-    expect(SRC.match(/notificationChannels: channels/g)).toHaveLength(5);
+    expect(SRC.match(/notificationChannels: channels/g)).toHaveLength(6);
   });
 });
 
@@ -298,5 +299,31 @@ describe("SLO.1 weekly-review metrics (REQ-ARCH-34)", () => {
     expect(SRC).toContain('title: "weekly SLO review — measured value by signal"');
     expect(SRC).toContain("${METRIC.sloWeeklyValue}");
     expect(SRC).toContain('"metric.label.signal"');
+  });
+});
+
+describe("R8COST.1 follow-up — run-launch failure tripwire (D-R8COST.1-1)", () => {
+  const block = SRC.slice(
+    SRC.indexOf("const workerLaunchFailures"),
+    SRC.indexOf("const dashboard"),
+  );
+  it("counts the worker's own failed-launch lines through the runtime-aware selector", () => {
+    expect(block).toContain("name: `${metricPrefix}_worker_launch_failures`");
+    expect(block).toContain('filter: workerLines("[worker] launch attempt")');
+    // the needle is the exact prefix the worker logs on every failed attempt
+    const worker = readFileSync(
+      fileURLToPath(new URL("../../apps/worker/src/main.ts", import.meta.url)),
+      "utf8",
+    );
+    expect(worker).toContain("`[worker] launch attempt ${attempt}/3 failed (will retry):`");
+  });
+
+  it("pages on a fully failed launch (> 2 attempts in 10 min) to the ops channels", () => {
+    expect(block).toContain('resource.type="${workerResourceType}"');
+    expect(block).toContain("thresholdValue: 2");
+    expect(block).toContain('alignmentPeriod: "600s"');
+    expect(block).toContain('perSeriesAligner: "ALIGN_SUM"');
+    expect(block).toContain("notificationChannels: channels");
+    expect(block).toContain("dependsOn: [workerLaunchFailures]");
   });
 });

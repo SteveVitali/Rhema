@@ -220,15 +220,15 @@ async function waitForRevision(args, svc, previous, g, sleep) {
 
 /**
  * The Logging filter for the worker's stdout from `fromIso` on. Cloud Run: the autonamed service.
- * gce: the VM's `cos_containers` stream, pinned to the soak's own INSTANCE id (the container name
- * alone would also match any other stack's VM worker in the project).
+ * gce: the VM's `cos_containers` stream, keyed by the stack-scoped container name
+ * (`rhema-<stack>-worker`, infra/pulumi/worker-vm.ts) and pinned to the soak's own INSTANCE id.
  */
 export function workerLogFilter(args, target, fromIso) {
   if (args.runtime === "gce") {
     return (
       `resource.type="gce_instance" AND resource.labels.instance_id="${target.instanceId}" AND ` +
       `logName="projects/${args.project}/logs/cos_containers" AND ` +
-      `jsonPayload."cos.googleapis.com/container_name"="rhema-worker" AND timestamp>="${fromIso}"`
+      `jsonPayload."cos.googleapis.com/container_name"="rhema-${args.stack}-worker" AND timestamp>="${fromIso}"`
     );
   }
   return `resource.type="cloud_run_revision" AND resource.labels.service_name="${target}" AND timestamp>="${fromIso}"`;

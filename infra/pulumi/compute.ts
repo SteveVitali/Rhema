@@ -27,6 +27,7 @@ import {
   WORKER_TAG,
   WORKER_VALUE_SECRET_ENVS,
   WORKER_VM_TARGET_SIZE,
+  workerContainerName,
 } from "./worker-vm";
 import { imageCleanupPolicies } from "./image-cleanup";
 
@@ -1354,6 +1355,7 @@ export function createCompute(args: ComputeArgs): Compute {
         "startup-script": buildWorkerStartupScript(),
         "worker-image": imageFor("worker"),
         "worker-port": String(WORKER_PORT),
+        "worker-container": workerContainerName(stack),
         "worker-env": pulumi.all(plainEnv).apply((pairs) => renderWorkerEnvFile(pairs)),
         "worker-secret-env": pulumi.all(secretEnv).apply((pairs) => renderWorkerSecretEnv(pairs)),
         // COS ships container stdout to Cloud Logging only when asked (the proxy VM's logs never
