@@ -144,13 +144,14 @@ describe("cloudRun posture stage facts (COST.1; REQ-COST-1/2/3; H9 ruling-(a) cl
     expect(w.resources).toEqual({ cpu: "1", memory: "1Gi", startupCpuBoost: true });
   });
 
-  it("prod: convert-svc keeps ONLY its min=1 SLO floor, REQUEST-billed — the codified drift revert (−$42.12/mo)", () => {
+  it("prod: convert-svc is REQUEST-billed and scales to zero (R8COST.1 Tier 2 — measured cold start fits the SLO)", () => {
     const c = STAGES.prod.cloudRun.convertSvc;
     // REQ-COST-2: the live `cpu-throttling:"false"` divergence is reverted — the fact pins
     // request billing explicitly so the `up` converges live to IaC intent.
     expect(c.cpuBilling).toBe("request");
-    // the warm floor stays: it exists FOR import_preview_p95_s ≤ 20 s (ONB.1/ADR-044).
-    expect(c.minInstances).toBe(1);
+    // R8COST.1 Tier 2 (ADR-140): the min=1 floor that existed FOR import_preview_p95_s ≤ 20 s
+    // (ONB.1/ADR-044) is retired — measured cold first-request ≤ 2.5 s (+ ~1.3 s pdfjs import).
+    expect(c.minInstances).toBe(0);
     expect(c.maxInstances).toBe(4);
     expect(c.resources).toEqual({ cpu: "1", memory: "1Gi", startupCpuBoost: true });
   });
@@ -254,6 +255,44 @@ describe("egress-proxy MIG + the ILB frontend (R6INF.1/R6INF.2; REQ-DEP-3; GD-HA
       expect(Number.isInteger(cfg.egressProxyTargetSize), name).toBe(true);
       expect(cfg.egressProxyTargetSize, name).toBeGreaterThanOrEqual(1);
     }
+  });
+});
+
+describe("R8COST.1 cost facts (2026-12-03 audit — budget alert + run-task boot disk)", () => {
+  it("prod's budget alert sits just above the billed run-rate, not the retired $50 target", () => {
+    expect(STAGES.prod.budgetUsdPerMonth).toBe(165);
+    // only prod carries a billing account, so only prod reads the amount
+    expect(STAGES.dev.billingAccountId).toBeUndefined();
+    expect(STAGES.preview.billingAccountId).toBeUndefined();
+  });
+
+  it("prod's run-task node boot disk is 40 GiB (16 GiB measured used); non-prod keeps GKE's default", () => {
+    expect(STAGES.prod.runTaskNodeDiskSizeGb).toBe(40);
+    // headroom floor: never below 2× the measured 16 GiB rootfs use
+    expect(STAGES.prod.runTaskNodeDiskSizeGb).toBeGreaterThanOrEqual(32);
+    expect(STAGES.dev.runTaskNodeDiskSizeGb).toBeUndefined();
+    expect(STAGES.preview.runTaskNodeDiskSizeGb).toBeUndefined();
+  });
+});
+
+describe("R8COST.1 worker runtime (ADR-140)", () => {
+  it("every stage carries a runtime + the one E2 VM shape (2 vCPU / 2 GiB — inside the commitment)", () => {
+    for (const kind of ["dev", "preview", "prod"] as const) {
+      expect(["cloud-run", "both", "gce"]).toContain(STAGES[kind].workerRuntime);
+      expect(STAGES[kind].workerVm).toEqual({ machineType: "e2-custom-2-2048", bootDiskSizeGb: 10 });
+    }
+    // dev + preview stay on Cloud Run unless a preview stack opts in per stack
+    expect(STAGES.dev.workerRuntime).toBe("cloud-run");
+    expect(STAGES.preview.workerRuntime).toBe("cloud-run");
+  });
+
+  it("a preview may override the runtime per stack; prod refuses the override", () => {
+    expect(withPostureOverrides(STAGES.preview, { workerRuntime: "gce" }).workerRuntime).toBe("gce");
+    expect(withPostureOverrides(STAGES.preview, {}).workerRuntime).toBe(STAGES.preview.workerRuntime);
+    expect(() => withPostureOverrides(STAGES.prod, { workerRuntime: "gce" })).toThrow(/refused on prod/);
+    expect(() =>
+      withPostureOverrides(STAGES.preview, { workerRuntime: "lambda" as unknown as "gce" }),
+    ).toThrow(/workerRuntime must be one of/);
   });
 });
 

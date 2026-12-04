@@ -1,0 +1,53 @@
+{
+  "verdict": "green",
+  "records": [
+    {
+      "iteration": 1,
+      "runId": "run_r8cost_pr-446_1",
+      "revision": "rhema-pr-446-worker-q4p4@reset:2026-12-03T09:32:17.736Z",
+      "readyAt": "2026-12-03T09:33:47.580Z",
+      "sentAt": "2026-12-03T09:33:47.919Z",
+      "state": "provisioning",
+      "jobLaunchMs": 2063,
+      "admitMintMs": 40,
+      "observedMs": 4563,
+      "logMarkers": [
+        "[worker] building GKE launcher (import @kubernetes/client-node + KubeConfig)"
+      ],
+      "classification": "clean"
+    },
+    {
+      "iteration": 2,
+      "runId": "run_r8cost_pr-446_2",
+      "revision": "rhema-pr-446-worker-q4p4@reset:2026-12-03T09:33:56.315Z",
+      "readyAt": "2026-12-03T09:35:39.351Z",
+      "sentAt": "2026-12-03T09:35:39.734Z",
+      "state": "provisioning",
+      "jobLaunchMs": 1975,
+      "admitMintMs": 39,
+      "observedMs": 4798,
+      "logMarkers": [],
+      "classification": "clean"
+    },
+    {
+      "iteration": 3,
+      "runId": "run_r8cost_pr-446_3",
+      "revision": "rhema-pr-446-worker-q4p4@reset:2026-12-03T09:35:47.428Z",
+      "readyAt": "2026-12-03T09:37:15.159Z",
+      "sentAt": "2026-12-03T09:37:15.617Z",
+      "state": "provisioning",
+      "jobLaunchMs": 1973,
+      "admitMintMs": 38,
+      "observedMs": 4408,
+      "logMarkers": [],
+      "classification": "clean"
+    }
+  ],
+  "fixture": {
+    "userId": "usr_r8cost",
+    "billingAccountId": "ba_r8cost",
+    "workspaceId": "ws_r8cost",
+    "projectId": "prj_r8cost",
+    "runId": "run_r8cost_pr-446_0"
+  }
+}

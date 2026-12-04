@@ -262,6 +262,35 @@ export interface CloudRunPosture {
   convertSvc: CloudRunServicePosture;
 }
 
+/**
+ * R8COST.1 (ADR-140) — where the always-on worker runs.
+ * - `"cloud-run"`: the Cloud Run service (min=1, instance-billed — ≈ $46 gross / $27 net per month
+ *   on prod, the largest controllable line after the E2 commitment).
+ * - `"both"`: the cutover window — the Cloud Run worker keeps running (its deletion protection
+ *   lifted so the next step can remove it) AND the VM worker joins. pg-boss consumers and crons
+ *   are multi-instance safe (the Cloud Run worker already scales to `workerMax` = 3), so two
+ *   workers side by side is a supported shape, not a split brain. Monitoring stays on Cloud Run.
+ * - `"gce"`: only the VM worker — a size-1 zonal MIG of COS VMs running the SAME worker image,
+ *   sized so its vCPU lands inside the idle half of the 1-year E2 commitment
+ *   (`rhema-e2-usc1-1yr`, ADR-138's "unrecorded commitment") — ≈ $5/mo marginal (on-demand RAM
+ *   + disk) until 2027-11-18, then roughly cost-neutral against Cloud Run. Monitoring follows the
+ *   VM (`cos_containers` log shape).
+ */
+export type WorkerRuntime = "cloud-run" | "both" | "gce";
+
+/** R8COST.1 — the VM worker's shape (read only when `workerRuntime` is `"both"` or `"gce"`). */
+export interface WorkerVmPosture {
+  /**
+   * E2 so the commitment covers its vCPU. `e2-custom-2-2048` = 2 dedicated vCPU (the worker's
+   * cold `@kubernetes/client-node` import is CPU-bound — D-P0.15h-3, the R6SOAK.1/.2 RED soaks)
+   * + 2 GiB (Cloud Run gave it 1 GiB; COS + Docker take ~300 MiB). Memory is the commitment's
+   * binding half, so it is kept at E2's per-vCPU floor-ish rather than a predefined 8 GiB shape.
+   */
+  readonly machineType: string;
+  /** COS boot disk (GiB) — the image pull + logs; COS's minimum is 10. */
+  readonly bootDiskSizeGb: number;
+}
+
 export interface StageConfig {
   kind: StageKind;
   /** The stage's managed Postgres (AlloyDB on dev/preview; Cloud SQL on prod — amended 2026-09-17). */
@@ -336,6 +365,30 @@ export interface StageConfig {
    * billing module creates nothing.
    */
   readonly billingAccountId?: string;
+  /**
+   * R8COST.1 (2026-12-03, operator "continue with your recommendations") — the monthly USD
+   * amount of the prod budget alert (`billing.ts`). OPS.2 set it at the $50 posture target;
+   * the billed-actuals run-rate after ADR-138/139 is ≈ $150/mo, so a $50 alert trips every
+   * month and can no longer flag a regression. Set just above the measured run-rate so the
+   * 50% / 100% / 90%-forecast thresholds signal real drift. Read only when `billingAccountId`
+   * is set (prod).
+   */
+  readonly budgetUsdPerMonth?: number;
+  /**
+   * R8COST.1 — the run-task GKE node pool's boot-disk size (GiB). Undefined ⇒ GKE's 100 GiB
+   * default (dev/previews unchanged). Prod measured 16 GiB used of 100 (rootfs incl. a 10 GiB
+   * image fs, kubelet stats summary 2026-12-03); 40 GiB keeps >2× headroom for image pulls and
+   * cuts ≈ $4.8/mo of pd-balanced capacity. The pool must keep its NAME (an in-place update):
+   * the AppArmor-loader and image-prepull DaemonSets (`infra/k8s`) and the worker's
+   * `SANDBOX_NODE_POOL` select nodes by pool name, so a REPLACE (a new autonamed pool) would
+   * strand run pods on a node without the `rhema-run-task` profile. A preview showing `+-` on
+   * the node pool aborts the apply.
+   */
+  readonly runTaskNodeDiskSizeGb?: number;
+  /** R8COST.1 (ADR-140) — where the always-on worker runs (see `WorkerRuntime`). */
+  readonly workerRuntime: WorkerRuntime;
+  /** R8COST.1 (ADR-140) — the VM worker's machine shape. */
+  readonly workerVm: WorkerVmPosture;
   /**
    * COST.1 — the Cloud Run serving posture (REQ-COST-3; min-instance counts, CPU-billing
    * mode, per-service resource shapes). The deployed numbers the tests assert are the
@@ -474,6 +527,9 @@ function cloudRunPosture(p: {
   };
 }
 
+/** R8COST.1 (ADR-140) — the one VM worker shape every stage uses. */
+export const WORKER_VM: WorkerVmPosture = { machineType: "e2-custom-2-2048", bootDiskSizeGb: 10 };
+
 export const STAGES: Record<StageKind, StageConfig> = {
   dev: {
     kind: "dev",
@@ -491,6 +547,8 @@ export const STAGES: Record<StageKind, StageConfig> = {
     // SPA.10…23 all landed and the field no longer wires to anything.
     requiredSecrets: DEV_REQUIRED_SECRETS,
     cloudRun: cloudRunPosture({ max: 2, workerMax: 1, convertMin: 0, convertMax: 2 }),
+    workerRuntime: "cloud-run",
+    workerVm: WORKER_VM,
     egressProxyTargetSize: 1, // non-prod keeps the single-VM proxy floor (GD-HA.R6 is prod-only)
     // R6INF.2 (ADR-122): non-prod goes straight to the ILB posture — its `proxyBaseUrl`
     // self-wires to the VIP, so no consumer ever dials the dropped NIC pin.
@@ -524,6 +582,10 @@ export const STAGES: Record<StageKind, StageConfig> = {
       convertMin: 0,
       convertMax: 2,
     }),
+    // R8COST.1 — previews stay on Cloud Run by default; a preview opts into the VM worker per
+    // stack with `rhema:workerRuntime` (the ADR-140 soak), never by editing this fact.
+    workerRuntime: "cloud-run",
+    workerVm: WORKER_VM,
     egressProxyTargetSize: 1, // non-prod keeps the single-VM proxy floor (GD-HA.R6 is prod-only)
     // R6INF.2 (ADR-122): same as dev — straight to the ILB posture (self-wire → VIP).
     egressProxyFrontend: "ilb",
@@ -570,12 +632,22 @@ export const STAGES: Record<StageKind, StageConfig> = {
     // OPS.2 — the prod billing account (verified live: `gcloud billing projects describe
     // rhema-507501`). Enables the $50 budget alert + the `billing_export` BigQuery dataset.
     billingAccountId: "018CB8-639CF9-C243C7",
+    // R8COST.1 — the alert tracks the ≈ $150/mo billed run-rate, not the retired $50 target.
+    budgetUsdPerMonth: 165,
+    // R8COST.1 — 100 → 40 GiB boot disk (16 GiB used); in-place node-pool update only.
+    runTaskNodeDiskSizeGb: 40,
     // COST.1 (H9 ruling-(a), class A "all scale-to-zero floors") — prod's request-billed
     // services scale to ZERO: api/web/collab/export/fetcher join dev/preview in the cold
     // floor (−$48.60/mo vs the 5×min=1 warm floor). The worker stays min=1 instance-billed
     // (forbidden to zero); convert-svc keeps ONLY its min=1 SLO floor, request-billed — the
     // codified revert of the live `cpu-throttling:"false"` drift (−$42.12/mo, REQ-COST-2).
-    cloudRun: cloudRunPosture({ max: 10, workerMax: 3, convertMin: 1, convertMax: 4 }),
+    // R8COST.1 Tier 2 (ADR-140) — convert-svc's min=1 floor → 0. Measured 2026-12-03 on three
+    // min=0 clones of the prod revision (same digest/SA/1 CPU/1Gi/startup boost/gcsfuse mount):
+    // cold first-request latency 1.35 / 2.44 / 2.45 s server-side (+ ~1.3 s first-PDF pdfjs
+    // lazy import) — inside import_preview_p95_s ≤ 20 s and the api's 60 s client timeout,
+    // whose expiry already falls back to the convert Job. Evidence:
+    // docs/build/reports/2026-12-03_R8COST.1/tier2-coldprobe.md.
+    cloudRun: cloudRunPosture({ max: 10, workerMax: 3, convertMin: 0, convertMax: 4 }),
     // R6INF.2 (ADR-122 / GD-REMAINING.R6): the cutover shape — `up` C, the ruled maintenance
     // window the ADR orders last. The `up` A/B window (frontend live + `egressProxyIpPin:true`
     // + size 1) completed: consumers repointed to the VIP via `rhema:proxyBaseUrl`, so this
@@ -592,6 +664,14 @@ export const STAGES: Record<StageKind, StageConfig> = {
     egressProxyTargetSize: 1,
     egressProxyFrontend: "direct-ip",
     egressProxyIpPin: true,
+    // R8COST.1 (ADR-140) — the worker's runtime. Cutover is two stage-fact flips, each its own
+    // `up`: `"cloud-run"` → `"both"` (VM joins; soak) → `"gce"` (Cloud Run worker deleted).
+    // Rollback from either is the reverse flip. 2026-12-03: `"both"` after the pr-446 soak went
+    // GREEN (3/3 launches ≈2.0 s from fresh VM boots; reports/2026-12-03_R8COST.1/soak/).
+    // 2026-12-04: `"gce"` after a 24 h `"both"` soak on prod — VM HEALTHY throughout, no autoheal
+    // or container restart, both workers drained the shared queues with zero error lines.
+    workerRuntime: "gce",
+    workerVm: WORKER_VM,
   },
 };
 
@@ -626,14 +706,28 @@ export function stageConfigFor(stageName: string): StageConfig {
 export interface PostureOverrides {
   readonly domains?: StageDomains;
   readonly extraRequiredSecrets?: readonly string[];
+  /**
+   * R8COST.1 (ADR-140) — a non-prod stack's worker runtime (`rhema:workerRuntime`), so a preview
+   * can soak the VM worker without editing the shared preview fact. Refused on prod: prod's
+   * runtime is the test-pinned stage fact.
+   */
+  readonly workerRuntime?: WorkerRuntime;
 }
+
+const WORKER_RUNTIMES: readonly WorkerRuntime[] = ["cloud-run", "both", "gce"];
 
 export function withPostureOverrides(cfg: StageConfig, o: PostureOverrides): StageConfig {
   const extra = o.extraRequiredSecrets ?? [];
-  if (cfg.kind === "prod" && (o.domains !== undefined || extra.length > 0)) {
+  if (
+    cfg.kind === "prod" &&
+    (o.domains !== undefined || extra.length > 0 || o.workerRuntime !== undefined)
+  ) {
     throw new Error(
-      "posture overrides are refused on prod — prod's domains + requiredSecrets are stage facts only (REQ-ARCH-38)",
+      "posture overrides are refused on prod — prod's domains + requiredSecrets + workerRuntime are stage facts only (REQ-ARCH-38)",
     );
+  }
+  if (o.workerRuntime !== undefined && !WORKER_RUNTIMES.includes(o.workerRuntime)) {
+    throw new Error(`workerRuntime must be one of ${WORKER_RUNTIMES.join("|")}: ${JSON.stringify(o.workerRuntime)}`);
   }
   const unknown = extra.filter((id) => !(ALL_SECRET_IDS as readonly string[]).includes(id));
   if (unknown.length > 0) {
@@ -649,6 +743,7 @@ export function withPostureOverrides(cfg: StageConfig, o: PostureOverrides): Sta
   return {
     ...cfg,
     ...(o.domains !== undefined ? { domains: o.domains } : {}),
+    ...(o.workerRuntime !== undefined ? { workerRuntime: o.workerRuntime } : {}),
     requiredSecrets: [
       ...cfg.requiredSecrets,
       ...extra.filter((id) => !cfg.requiredSecrets.includes(id)),

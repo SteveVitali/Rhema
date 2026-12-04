@@ -14,6 +14,9 @@ import {
   LAUNCH_BUDGET_MS,
   RUN_START_QUEUE,
   RUN_CANCEL_QUEUE,
+  workerLogFilter,
+  logLines,
+  workerMigName,
 } from "./worker-soak.mjs";
 
 const ARGS = ["--stack", "pr-7", "--iterations", "3"];
@@ -186,5 +189,39 @@ describe("soak — the N-iteration loop over injected seams", () => {
   it("refuses to run without the tunnel DSN", async () => {
     delete process.env.RHEMA_SOAK_DATABASE_URL;
     await expect(soak({ ...baseArgs, iterations: 1 }, { ...io0, ...fakeInfra() })).rejects.toThrow(/RHEMA_SOAK_DATABASE_URL/);
+  });
+});
+
+describe("R8COST.1 — --runtime gce aims the soak at the VM worker (ADR-140)", () => {
+  it("defaults to cloud-run and refuses an unknown runtime", () => {
+    expect(parseArgs(ARGS).runtime).toBe("cloud-run");
+    expect(parseArgs([...ARGS, "--runtime", "gce"]).runtime).toBe("gce");
+    expect(() => parseArgs([...ARGS, "--runtime", "lambda"])).toThrow(/--runtime must be one of/);
+  });
+
+  it("pins the gce log filter to the soak's own instance id (the container name is shared project-wide)", () => {
+    const args = parseArgs([...ARGS, "--runtime", "gce"]);
+    const f = workerLogFilter(args, { instanceId: "123" }, "2026-12-03T00:00:00Z");
+    expect(f).toContain('resource.labels.instance_id="123"');
+    expect(f).toContain('logName="projects/rhema-507501/logs/cos_containers"');
+    expect(f).toContain('jsonPayload."cos.googleapis.com/container_name"="rhema-worker"');
+    // the Cloud Run arm is the pre-R8COST.1 filter, unchanged
+    expect(workerLogFilter(parseArgs(ARGS), "rhema-pr-7-worker-abc", "T")).toBe(
+      'resource.type="cloud_run_revision" AND resource.labels.service_name="rhema-pr-7-worker-abc" AND timestamp>="T"',
+    );
+  });
+
+  it("reads the text from the right field per runtime, trimming COS's trailing newline", () => {
+    const entries = [{ jsonPayload: { message: "a\n" } }, { textPayload: "b" }, {}];
+    expect(logLines(entries, "gce")).toEqual(["a"]);
+    expect(logLines(entries, "cloud-run")).toEqual(["b"]);
+  });
+
+  it("resolves exactly one stack-owned MIG — never another stack's, never an ambiguous pair", () => {
+    const one = JSON.stringify([{ name: "rhema-pr-7-worker-mig-c146bb1" }, { name: "rhema-pr-77-worker-mig-aa" }, { name: "rhema-prod-worker-mig-1" }]);
+    expect(workerMigName(one, "pr-7")).toBe("rhema-pr-7-worker-mig-c146bb1");
+    const two = JSON.stringify([{ name: "rhema-pr-7-worker-mig-a1" }, { name: "rhema-pr-7-worker-mig-b2" }]);
+    expect(workerMigName(two, "pr-7")).toBeNull();
+    expect(workerMigName("not json", "pr-7")).toBeNull();
   });
 });

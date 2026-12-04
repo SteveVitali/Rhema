@@ -1,0 +1,589 @@
+Previewing update (prod)
+
+View Live: https://app.pulumi.com/<org>/rhema/prod/updates/<n> (redacted)
+
+  pulumi:pulumi:Stack: (same)
+    [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
+    + gcp:secretmanager/secret:Secret: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:secretmanager/secret:Secret::rhema-prod-worker-env-system-database-url]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        deletionProtection: false
+        replication       : {
+            auto      : {
+            }
+        }
+        secretId          : "rhema-prod-worker-env-system-database-url"
+    + gcp:compute/healthCheck:HealthCheck: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:compute/healthCheck:HealthCheck::rhema-prod-worker-health-check]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        checkIntervalSec  : 30
+        healthyThreshold  : 1
+        httpHealthCheck   : {
+            port       : 8080
+            proxyHeader: "NONE"
+            requestPath: "/"
+        }
+        name              : "rhema-prod-worker-health-check-2ee7a24"
+        timeoutSec        : 10
+        unhealthyThreshold: 6
+    + gcp:projects/iAMMember:IAMMember: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:projects/iAMMember:IAMMember::rhema-prod-worker-vm-logging-logWriter]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        member    : "serviceAccount:rhema-prod-worker@rhema-507501.iam.gserviceaccount.com"
+        project   : "rhema-507501"
+        role      : "roles/logging.logWriter"
+    + gcp:projects/iAMMember:IAMMember: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:projects/iAMMember:IAMMember::rhema-prod-worker-vm-artifactregistry-reader]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        member    : "serviceAccount:rhema-prod-worker@rhema-507501.iam.gserviceaccount.com"
+        project   : "rhema-507501"
+        role      : "roles/artifactregistry.reader"
+    + gcp:compute/firewall:Firewall: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:compute/firewall:Firewall::rhema-prod-worker-health]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        allows      : [
+            [0]: {
+                ports     : [
+                    [0]: "8080"
+                ]
+                protocol  : "tcp"
+            }
+        ]
+        description : "R8COST.1 (ADR-140): GCP health-check probers reach the VM worker's health port."
+        direction   : "INGRESS"
+        name        : "rhema-prod-worker-health-b3b50b7"
+        network     : "projects/rhema-507501/global/networks/rhema-prod-net-ae9fc54"
+        priority    : 1000
+        sourceRanges: [
+            [0]: "35.191.0.0/16"
+            [1]: "130.211.0.0/22"
+        ]
+        targetTags  : [
+            [0]: "rhema-worker"
+        ]
+    + gcp:secretmanager/secretIamMember:SecretIamMember: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:secretmanager/secretIamMember:SecretIamMember::rhema-prod-worker-reads-env-system-database-url]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        member    : "serviceAccount:rhema-prod-worker@rhema-507501.iam.gserviceaccount.com"
+        role      : "roles/secretmanager.secretAccessor"
+        secretId  : [unknown]
+    + gcp:secretmanager/secretVersion:SecretVersion: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:secretmanager/secretVersion:SecretVersion::rhema-prod-worker-env-system-database-url-v]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        deletionPolicy     : "DELETE"
+        enabled            : true
+        isSecretDataBase64 : false
+        secret             : [unknown]
+        secretData         : [secret]
+        secretDataWoVersion: 0
+warning: Undefined value (proxyVipAddress) will not show as a stack output.
+    + gcp:compute/instanceTemplate:InstanceTemplate: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:compute/instanceTemplate:InstanceTemplate::rhema-prod-worker-tmpl]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        canIpForward          : false
+        disks                 : [
+            [0]: {
+                autoDelete : true
+                boot       : true
+                diskSizeGb : 10
+                diskType   : "pd-balanced"
+                sourceImage: "projects/cos-cloud/global/images/family/cos-stable"
+            }
+        ]
+        labels                : {
+            rhema-role: "worker"
+        }
+        machineType           : "e2-custom-2-2048"
+        metadata              : {
+            google-logging-enabled: "true"
+            startup-script        : "#!/bin/bash\n# R8COST.1 (ADR-140) — the VM worker. Values come from metadata; secrets from Secret Manager.\nset -euo pipefail\n..."
+            worker-env            : [secret]
+            worker-image          : "us-central1-docker.pkg.dev/rhema-507501/rhema-prod/worker@sha256:92d9ed3297fad3f3101ebd71982eb07978c4ead1f43feca2c6b06eebcb2e01e9"
+            worker-port           : "8080"
+            worker-secret-env     : [unknown]
+        }
+        name                  : "rhema-prod-worker-tmpl-331d527"
+        networkInterfaces     : [
+            [0]: {
+                subnetwork: "projects/rhema-507501/regions/us-central1/subnetworks/rhema-prod-private-app-6c1f352"
+            }
+        ]
+        serviceAccount        : {
+            email     : "rhema-prod-worker@rhema-507501.iam.gserviceaccount.com"
+            scopes    : [
+                [0]: "https://www.googleapis.com/auth/cloud-platform"
+                [1]: "https://www.googleapis.com/auth/userinfo.email"
+            ]
+        }
+        shieldedInstanceConfig: {
+            enableIntegrityMonitoring: true
+            enableSecureBoot         : true
+            enableVtpm               : true
+        }
+        tags                  : [
+            [0]: "rhema-worker"
+        ]
+    ~ gcp:cloudrunv2/service:Service: (update)
+        [id=projects/rhema-507501/locations/us-central1/services/rhema-prod-worker-cbdaf0f]
+        [urn=urn:pulumi:prod::rhema::gcp:cloudrunv2/service:Service::rhema-prod-worker]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+      ~ deletionProtection: true => false
+    + gcp:compute/instanceGroupManager:InstanceGroupManager: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:compute/instanceGroupManager:InstanceGroupManager::rhema-prod-worker-mig]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        autoHealingPolicies        : {
+            healthCheck    : [unknown]
+            initialDelaySec: 300
+        }
+        baseInstanceName           : "rhema-prod-worker"
+        listManagedInstancesResults: "PAGELESS"
+        name                       : "rhema-prod-worker-mig-d235101"
+        namedPorts                 : [
+            [0]: {
+                name      : "health"
+                port      : 8080
+            }
+        ]
+        targetSize                 : 1
+        updatePolicy               : {
+            maxSurgeFixed      : 1
+            maxUnavailableFixed: 0
+            minimalAction      : "REPLACE"
+            replacementMethod  : "SUBSTITUTE"
+            type               : "PROACTIVE"
+        }
+        versions                   : [
+            [0]: {
+                instanceTemplate: [unknown]
+            }
+        ]
+        waitForInstances           : true
+        waitForInstancesStatus     : "STABLE"
+        zone                       : "us-central1-a"
+    --outputs:--
+  + workerGroupName     : "rhema-prod-worker-mig-d235101"
+Resources:
+    + 9 to create
+    ~ 1 to update
+    10 changes. 193 unchanged
+Updating (prod)
+
+View Live: https://app.pulumi.com/<org>/rhema/prod/updates/<n> (redacted)
+
+  pulumi:pulumi:Stack: (same)
+    [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
+    + gcp:secretmanager/secret:Secret: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:secretmanager/secret:Secret::rhema-prod-worker-env-system-database-url]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        deletionProtection: false
+        replication       : {
+            auto      : {
+            }
+        }
+        secretId          : "rhema-prod-worker-env-system-database-url"
+    + gcp:compute/healthCheck:HealthCheck: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:compute/healthCheck:HealthCheck::rhema-prod-worker-health-check]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        checkIntervalSec  : 30
+        healthyThreshold  : 1
+        httpHealthCheck   : {
+            port       : 8080
+            proxyHeader: "NONE"
+            requestPath: "/"
+        }
+        name              : "rhema-prod-worker-health-check-2663663"
+        timeoutSec        : 10
+        unhealthyThreshold: 6
+    + gcp:projects/iAMMember:IAMMember: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:projects/iAMMember:IAMMember::rhema-prod-worker-vm-logging-logWriter]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        member    : "serviceAccount:rhema-prod-worker@rhema-507501.iam.gserviceaccount.com"
+        project   : "rhema-507501"
+        role      : "roles/logging.logWriter"
+    + gcp:projects/iAMMember:IAMMember: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:projects/iAMMember:IAMMember::rhema-prod-worker-vm-artifactregistry-reader]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        member    : "serviceAccount:rhema-prod-worker@rhema-507501.iam.gserviceaccount.com"
+        project   : "rhema-507501"
+        role      : "roles/artifactregistry.reader"
+    + gcp:compute/firewall:Firewall: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:compute/firewall:Firewall::rhema-prod-worker-health]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        allows      : [
+            [0]: {
+                ports     : [
+                    [0]: "8080"
+                ]
+                protocol  : "tcp"
+            }
+        ]
+        description : "R8COST.1 (ADR-140): GCP health-check probers reach the VM worker's health port."
+        direction   : "INGRESS"
+        name        : "rhema-prod-worker-health-d67cce5"
+        network     : "projects/rhema-507501/global/networks/rhema-prod-net-ae9fc54"
+        priority    : 1000
+        sourceRanges: [
+            [0]: "35.191.0.0/16"
+            [1]: "130.211.0.0/22"
+        ]
+        targetTags  : [
+            [0]: "rhema-worker"
+        ]
+        --outputs:--
+        createTime              : "2026-12-03T09:40:42.896943Z"
+        effectiveLabels         : [secret]
+        id                      : "projects/rhema-507501/secrets/rhema-prod-worker-env-system-database-url"
+        name                    : "projects/25012989319/secrets/rhema-prod-worker-env-system-database-url"
+        project                 : "rhema-507501"
+        pulumiLabels            : [secret]
+    + gcp:secretmanager/secretVersion:SecretVersion: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:secretmanager/secretVersion:SecretVersion::rhema-prod-worker-env-system-database-url-v]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        deletionPolicy     : "DELETE"
+        enabled            : true
+        isSecretDataBase64 : false
+        secret             : "projects/rhema-507501/secrets/rhema-prod-worker-env-system-database-url"
+        secretData         : [secret]
+        secretDataWoVersion: 0
+    + gcp:secretmanager/secretIamMember:SecretIamMember: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:secretmanager/secretIamMember:SecretIamMember::rhema-prod-worker-reads-env-system-database-url]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        member    : "serviceAccount:rhema-prod-worker@rhema-507501.iam.gserviceaccount.com"
+        role      : "roles/secretmanager.secretAccessor"
+        secretId  : "projects/rhema-507501/secrets/rhema-prod-worker-env-system-database-url"
+warning: Undefined value (proxyVipAddress) will not show as a stack output.
+        --outputs:--
+        createTime              : "2026-12-03T09:40:45.477987Z"
+        id                      : "projects/25012989319/secrets/rhema-prod-worker-env-system-database-url/versions/1"
+        name                    : "projects/25012989319/secrets/rhema-prod-worker-env-system-database-url/versions/1"
+        version                 : "1"
+    ~ gcp:cloudrunv2/service:Service: (update)
+        [id=projects/rhema-507501/locations/us-central1/services/rhema-prod-worker-cbdaf0f]
+        [urn=urn:pulumi:prod::rhema::gcp:cloudrunv2/service:Service::rhema-prod-worker]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+      ~ deletionProtection: true => false
+        --outputs:--
+        etag                    : "BwZht43BbQs="
+        id                      : "projects/rhema-507501/secrets/rhema-prod-worker-env-system-database-url/roles/secretmanager.secretAccessor/serviceAccount:rhema-prod-worker@rhema-5075..."
+        project                 : "rhema-507501"
+        --outputs:--
+        etag                    : "BwZht43oIV0="
+        id                      : "rhema-507501/roles/logging.logWriter/serviceAccount:rhema-prod-worker@rhema-507501.iam.gserviceaccount.com"
+        --outputs:--
+        etag                    : "BwZht43oIV0="
+        id                      : "rhema-507501/roles/artifactregistry.reader/serviceAccount:rhema-prod-worker@rhema-507501.iam.gserviceaccount.com"
+    + gcp:compute/instanceTemplate:InstanceTemplate: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:compute/instanceTemplate:InstanceTemplate::rhema-prod-worker-tmpl]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        canIpForward          : false
+        disks                 : [
+            [0]: {
+                autoDelete : true
+                boot       : true
+                diskSizeGb : 10
+                diskType   : "pd-balanced"
+                sourceImage: "projects/cos-cloud/global/images/family/cos-stable"
+            }
+        ]
+        labels                : {
+            rhema-role: "worker"
+        }
+        machineType           : "e2-custom-2-2048"
+        metadata              : {
+            google-logging-enabled: "true"
+            startup-script        : "#!/bin/bash\n# R8COST.1 (ADR-140) — the VM worker. Values come from metadata; secrets from Secret Manager.\nset -euo pipefail\n..."
+            worker-env            : [secret]
+            worker-image          : "us-central1-docker.pkg.dev/rhema-507501/rhema-prod/worker@sha256:92d9ed3297fad3f3101ebd71982eb07978c4ead1f43feca2c6b06eebcb2e01e9"
+            worker-port           : "8080"
+            worker-secret-env     : "OPS_ALERT_WEBHOOK_URL=projects/rhema-507501/secrets/rhema-prod-ops-alert-webhook-url/versions/latest\nDATABASE_URL=projects/rhema-507501/secrets/rhema-prod-app-database-url/versions/latest\nSYSTEM_DATABASE_URL=projects/25012989319/secrets/rhema-prod-worker-env-system-database-url/versions/1\n..."
+        }
+        name                  : "rhema-prod-worker-tmpl-ba9f383"
+        networkInterfaces     : [
+            [0]: {
+                subnetwork: "projects/rhema-507501/regions/us-central1/subnetworks/rhema-prod-private-app-6c1f352"
+            }
+        ]
+        serviceAccount        : {
+            email     : "rhema-prod-worker@rhema-507501.iam.gserviceaccount.com"
+            scopes    : [
+                [0]: "https://www.googleapis.com/auth/cloud-platform"
+                [1]: "https://www.googleapis.com/auth/userinfo.email"
+            ]
+        }
+        shieldedInstanceConfig: {
+            enableIntegrityMonitoring: true
+            enableSecureBoot         : true
+            enableVtpm               : true
+        }
+        tags                  : [
+            [0]: "rhema-worker"
+        ]
+        --outputs:--
+        creationTimestamp       : "2026-12-03T01:40:43.052-08:00"
+        httpHealthCheck         : {
+            host             : ""
+            port             : 8080
+            portName         : ""
+            portSpecification: ""
+            proxyHeader      : "NONE"
+            requestPath      : "/"
+            response         : ""
+        }
+        id                      : "projects/rhema-507501/global/healthChecks/rhema-prod-worker-health-check-2663663"
+        logConfig               : {
+            enable: false
+        }
+        project                 : "rhema-507501"
+        selfLink                : "https://www.googleapis.com/compute/v1/projects/rhema-507501/global/healthChecks/rhema-prod-worker-health-check-2663663"
+        type                    : "HTTP"
+        --outputs:--
+        creationTimestamp       : "2026-12-03T01:40:44.617-08:00"
+        disabled                : false
+        id                      : "projects/rhema-507501/global/firewalls/rhema-prod-worker-health-d67cce5"
+        network                 : "https://www.googleapis.com/compute/v1/projects/rhema-507501/global/networks/rhema-prod-net-ae9fc54"
+        project                 : "rhema-507501"
+        selfLink                : "https://www.googleapis.com/compute/v1/projects/rhema-507501/global/firewalls/rhema-prod-worker-health-d67cce5"
+        sourceRanges            : [
+            [0]: "130.211.0.0/22"
+            [1]: "35.191.0.0/16"
+        ]
+        --outputs:--
+        creationTimestamp         : "2026-12-03T01:40:53.010-08:00"
+        disks                     : [
+            [0]: {
+                architecture               : ""
+                autoDelete                 : true
+                boot                       : true
+                deviceName                 : "persistent-disk-0"
+                diskEncryptionKey          : <null>
+                diskName                   : ""
+                diskSizeGb                 : 10
+                diskType                   : "pd-balanced"
+                guestOsFeatures            : <null>
+                interface                  : "SCSI"
+                labels                     : <null>
+                mode                       : "READ_WRITE"
+                provisionedIops            : 0
+                provisionedThroughput      : 0
+                resourceManagerTags        : <null>
+                resourcePolicies           : <null>
+                source                     : ""
+                sourceImage                : "projects/cos-cloud/global/images/family/cos-stable"
+                sourceImageEncryptionKey   : <null>
+                sourceSnapshot             : ""
+                sourceSnapshotEncryptionKey: <null>
+                type                       : "PERSISTENT"
+            }
+        ]
+        effectiveLabels           : [secret]
+        id                        : "projects/rhema-507501/global/instanceTemplates/rhema-prod-worker-tmpl-ba9f383"
+        metadataFingerprint       : "2mdneR_fPu8="
+        networkInterfaces         : [
+            [0]: {
+                accessConfigs           : []
+                aliasIpRanges           : []
+                internalIpv6PrefixLength: 0
+                ipv6AccessConfigs       : []
+                ipv6AccessType          : ""
+                ipv6Address             : ""
+                name                    : "nic0"
+                network                 : "https://www.googleapis.com/compute/v1/projects/rhema-507501/global/networks/rhema-prod-net-ae9fc54"
+                networkAttachment       : ""
+                networkIp               : ""
+                nicType                 : ""
+                queueCount              : 0
+                stackType               : ""
+                subnetwork              : "https://www.googleapis.com/compute/v1/projects/rhema-507501/regions/us-central1/subnetworks/rhema-prod-private-app-6c1f352"
+                subnetworkProject       : "rhema-507501"
+            }
+        ]
+        numericId                 : "7131337721070258123"
+        project                   : "rhema-507501"
+        pulumiLabels              : [secret]
+        region                    : "us-central1"
+        scheduling                : {
+            automaticRestart         : true
+            availabilityDomain       : 0
+            gracefulShutdown         : <null>
+            hostErrorTimeoutSeconds  : 0
+            instanceTerminationAction: ""
+            localSsdRecoveryTimeouts : []
+            maintenanceInterval      : ""
+            maxRunDuration           : <null>
+            minNodeCpus              : 0
+            nodeAffinities           : []
+            onHostMaintenance        : "MIGRATE"
+            onInstanceStopAction     : <null>
+            preemptible              : false
+            provisioningModel        : "STANDARD"
+            terminationTime          : ""
+        }
+        selfLink                  : "https://www.googleapis.com/compute/beta/projects/rhema-507501/global/instanceTemplates/rhema-prod-worker-tmpl-ba9f383"
+        selfLinkUnique            : "https://www.googleapis.com/compute/beta/projects/rhema-507501/global/instanceTemplates/rhema-prod-worker-tmpl-ba9f383?uniqueId=7131337721070258123"
+    + gcp:compute/instanceGroupManager:InstanceGroupManager: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:compute/instanceGroupManager:InstanceGroupManager::rhema-prod-worker-mig]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        autoHealingPolicies        : {
+            healthCheck    : "projects/rhema-507501/global/healthChecks/rhema-prod-worker-health-check-2663663"
+            initialDelaySec: 300
+        }
+        baseInstanceName           : "rhema-prod-worker"
+        listManagedInstancesResults: "PAGELESS"
+        name                       : "rhema-prod-worker-mig-e471347"
+        namedPorts                 : [
+            [0]: {
+                name      : "health"
+                port      : 8080
+            }
+        ]
+        targetSize                 : 1
+        updatePolicy               : {
+            maxSurgeFixed      : 1
+            maxUnavailableFixed: 0
+            minimalAction      : "REPLACE"
+            replacementMethod  : "SUBSTITUTE"
+            type               : "PROACTIVE"
+        }
+        versions                   : [
+            [0]: {
+                instanceTemplate: "projects/rhema-507501/global/instanceTemplates/rhema-prod-worker-tmpl-ba9f383"
+            }
+        ]
+        waitForInstances           : true
+        waitForInstancesStatus     : "STABLE"
+        zone                       : "us-central1-a"
+        --outputs:--
+        autoHealingPolicies        : {
+            healthCheck    : "https://www.googleapis.com/compute/beta/projects/rhema-507501/global/healthChecks/rhema-prod-worker-health-check-2663663"
+            initialDelaySec: 300
+        }
+        creationTimestamp          : "2026-12-03T01:41:05.553-08:00"
+        fingerprint                : "kM-ayV0S-mo="
+        id                         : "projects/rhema-507501/zones/us-central1-a/instanceGroupManagers/rhema-prod-worker-mig-e471347"
+        instanceGroup              : "https://www.googleapis.com/compute/v1/projects/rhema-507501/zones/us-central1-a/instanceGroups/rhema-prod-worker-mig-e471347"
+        instanceGroupManagerId     : 5864011559146915840
+        instanceLifecyclePolicy    : {
+            defaultActionOnFailure: "REPAIR"
+            forceUpdateOnRepair   : "NO"
+            onFailedHealthCheck   : "DEFAULT_ACTION"
+        }
+        project                    : "rhema-507501"
+        selfLink                   : "https://www.googleapis.com/compute/v1/projects/rhema-507501/zones/us-central1-a/instanceGroupManagers/rhema-prod-worker-mig-e471347"
+        standbyPolicy              : {
+            initialDelaySec: 0
+            mode           : "MANUAL"
+        }
+        statuses                   : [
+            [0]: {
+                allInstancesConfigs: [
+                    [0]: {
+                        currentRevision: ""
+                        effective      : true
+                    }
+                ]
+                isStable           : true
+                statefuls          : [
+                    [0]: {
+                        hasStatefulConfig : false
+                        perInstanceConfigs: [
+                            [0]: {
+                                allEffective: true
+                            }
+                        ]
+                    }
+                ]
+                versionTargets     : [
+                    [0]: {
+                        isReached: true
+                    }
+                ]
+            }
+        ]
+        targetStoppedSize          : 0
+        targetSuspendedSize        : 0
+        updatePolicy               : {
+            maxSurgeFixed              : 1
+            maxSurgePercent            : 0
+            maxUnavailableFixed        : 0
+            maxUnavailablePercent      : 0
+            minReadySec                : 0
+            minimalAction              : "REPLACE"
+            mostDisruptiveAllowedAction: ""
+            replacementMethod          : "SUBSTITUTE"
+            type                       : "PROACTIVE"
+        }
+        versions                   : [
+            [0]: {
+                instanceTemplate: "https://www.googleapis.com/compute/v1/projects/rhema-507501/global/instanceTemplates/rhema-prod-worker-tmpl-ba9f383"
+                name            : ""
+                targetSize      : <null>
+            }
+        ]
+    --outputs:--
+    anthropicSecretId   : "rhema-prod-anthropic-api-key"
+    appDatabaseDsnOutput: [secret]
+    bucketNames         : [
+        [0]: "rhema-prod-artifacts"
+        [1]: "rhema-prod-user-content"
+        [2]: "rhema-prod-benchmark-enclave"
+    ]
+    cloudSqlInstance    : "rhema-prod-postgres"
+    databaseHost        : "10.46.0.3"
+    dnsRecords          : [
+        [0]: {
+            name : "rhema.tools."
+            type : "A"
+            value: "34.8.177.69"
+        }
+        [1]: {
+            name : "api.rhema.tools."
+            type : "A"
+            value: "34.8.177.69"
+        }
+        [2]: {
+            name : "usercontent.rhema.tools."
+            type : "A"
+            value: "34.8.177.69"
+        }
+    ]
+    gkeCluster          : "rhema-prod-run-task-gke-c13cb80"
+    lbIpAddress         : "34.8.177.69"
+    maxUsdPerRun        : 100
+    projectId           : "rhema-507501"
+    proxyIpAddress      : "10.8.31.209"
+    regionName          : "us-central1"
+    requiredSecrets     : [
+        [0]: "anthropic-api-key"
+        [1]: "run-token-signing-key"
+        [2]: "alloydb-password"
+        [3]: "better-auth-secret"
+        [4]: "google-oauth-client-secret"
+        [5]: "stripe-secret"
+        [6]: "stripe-webhook-secret"
+        [7]: "email-action-secret"
+        [8]: "resend-api-key"
+        [9]: "anthropic-admin-key"
+        [10]: "ops-alert-webhook-url"
+        [11]: "user-content-signing-key"
+        [12]: "app-database-url"
+        [13]: "collab-database-url"
+        [14]: "turbo-cache-token"
+    ]
+    sandboxIsolated     : {
+        egressTargets          : [
+            [0]: "fw:egress-proxy"
+        ]
+        hasCloudNat            : false
+        hasDefaultInternetRoute: false
+    }
+    sandboxSubnet       : "https://www.googleapis.com/compute/v1/projects/rhema-507501/regions/us-central1/subnetworks/rhema-prod-sandbox-51212bc"
+    stageKind           : "prod"
+    turboCacheUrl       : "https://rhema-prod-turbo-cache-9a75e3a-tkbl73n3tq-uc.a.run.app"
+    vpcSelfLink         : "https://www.googleapis.com/compute/v1/projects/rhema-507501/global/networks/rhema-prod-net-ae9fc54"
+  + workerGroupName     : "rhema-prod-worker-mig-e471347"
+Resources:
+    + 9 created
+    ~ 1 updated
+    10 changes. 193 unchanged
+
+Duration: 3m22s

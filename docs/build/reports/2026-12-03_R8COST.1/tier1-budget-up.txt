@@ -1,0 +1,129 @@
+Previewing update (prod)
+
+View Live: https://app.pulumi.com/<org>/rhema/prod/updates/<n> (redacted)
+
+  pulumi:pulumi:Stack: (same)
+    [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
+    ~ gcp:billing/budget:Budget: (update)
+        [id=billingAccounts/018CB8-639CF9-C243C7/budgets/eb6df896-9eaa-4fcc-a660-d5ce1268fc09]
+        [urn=urn:pulumi:prod::rhema::gcp:billing/budget:Budget::rhema-prod-budget-50]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+      ~ amount      : {
+          ~ specifiedAmount: {
+              ~ units: "50" => "165"
+            }
+        }
+      ~ budgetFilter: {
+          ~ projects: [
+              ~ [0]: "projects/25012989319" => "projects/rhema-507501"
+            ]
+        }
+      ~ displayName : "rhema-prod — $50/mo posture alert" => "rhema-prod — $165/mo posture alert"
+warning: Undefined value (proxyVipAddress) will not show as a stack output.
+Resources:
+    ~ 1 to update
+    193 unchanged
+Updating (prod)
+
+View Live: https://app.pulumi.com/<org>/rhema/prod/updates/<n> (redacted)
+
+  pulumi:pulumi:Stack: (same)
+    [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
+    ~ gcp:billing/budget:Budget: (update)
+        [id=billingAccounts/018CB8-639CF9-C243C7/budgets/eb6df896-9eaa-4fcc-a660-d5ce1268fc09]
+        [urn=urn:pulumi:prod::rhema::gcp:billing/budget:Budget::rhema-prod-budget-50]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+      ~ amount      : {
+          ~ specifiedAmount: {
+              ~ units: "50" => "165"
+            }
+        }
+      ~ budgetFilter: {
+          ~ projects: [
+              ~ [0]: "projects/25012989319" => "projects/rhema-507501"
+            ]
+        }
+      ~ displayName : "rhema-prod — $50/mo posture alert" => "rhema-prod — $165/mo posture alert"
+        --outputs:--
+      ~ amount        : {
+            lastPeriodAmount: false
+          ~ specifiedAmount : {
+                currencyCode: "USD"
+                nanos       : 0
+              ~ units       : "50" => "165"
+            }
+        }
+      ~ budgetFilter  : {
+            calendarPeriod      : "MONTH"
+            creditTypesTreatment: "INCLUDE_ALL_CREDITS"
+          ~ projects            : [
+              ~ [0]: "projects/25012989319" => "projects/rhema-507501"
+            ]
+        }
+warning: Undefined value (proxyVipAddress) will not show as a stack output.
+    --outputs:--
+    anthropicSecretId   : "rhema-prod-anthropic-api-key"
+    appDatabaseDsnOutput: [secret]
+    bucketNames         : [
+        [0]: "rhema-prod-artifacts"
+        [1]: "rhema-prod-user-content"
+        [2]: "rhema-prod-benchmark-enclave"
+    ]
+    cloudSqlInstance    : "rhema-prod-postgres"
+    databaseHost        : "10.46.0.3"
+    dnsRecords          : [
+        [0]: {
+            name : "rhema.tools."
+            type : "A"
+            value: "34.8.177.69"
+        }
+        [1]: {
+            name : "api.rhema.tools."
+            type : "A"
+            value: "34.8.177.69"
+        }
+        [2]: {
+            name : "usercontent.rhema.tools."
+            type : "A"
+            value: "34.8.177.69"
+        }
+    ]
+    gkeCluster          : "rhema-prod-run-task-gke-c13cb80"
+    lbIpAddress         : "34.8.177.69"
+    maxUsdPerRun        : 100
+    projectId           : "rhema-507501"
+    proxyIpAddress      : "10.8.31.209"
+    regionName          : "us-central1"
+    requiredSecrets     : [
+        [0]: "anthropic-api-key"
+        [1]: "run-token-signing-key"
+        [2]: "alloydb-password"
+        [3]: "better-auth-secret"
+        [4]: "google-oauth-client-secret"
+        [5]: "stripe-secret"
+        [6]: "stripe-webhook-secret"
+        [7]: "email-action-secret"
+        [8]: "resend-api-key"
+        [9]: "anthropic-admin-key"
+        [10]: "ops-alert-webhook-url"
+        [11]: "user-content-signing-key"
+        [12]: "app-database-url"
+        [13]: "collab-database-url"
+        [14]: "turbo-cache-token"
+    ]
+    sandboxIsolated     : {
+        egressTargets          : [
+            [0]: "fw:egress-proxy"
+        ]
+        hasCloudNat            : false
+        hasDefaultInternetRoute: false
+    }
+    sandboxSubnet       : "https://www.googleapis.com/compute/v1/projects/rhema-507501/regions/us-central1/subnetworks/rhema-prod-sandbox-51212bc"
+    stageKind           : "prod"
+    turboCacheUrl       : "https://rhema-prod-turbo-cache-9a75e3a-tkbl73n3tq-uc.a.run.app"
+    vpcSelfLink         : "https://www.googleapis.com/compute/v1/projects/rhema-507501/global/networks/rhema-prod-net-ae9fc54"
+Resources:
+    ~ 1 updated
+    193 unchanged
+
+Duration: 39s

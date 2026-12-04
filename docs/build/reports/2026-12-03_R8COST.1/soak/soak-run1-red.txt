@@ -1,0 +1,11 @@
+[soak] worker VM rhema-pr-446-worker-n9vs (rhema-pr-446-worker-mig-48fa084) e2-highcpu-2 status=RUNNING health=HEALTHY
+Updated [https://www.googleapis.com/compute/v1/projects/rhema-507501/zones/us-central1-a/instances/rhema-pr-446-worker-n9vs].
+[soak] iter 1: fresh VM boot, pg-boss ready at 2026-12-03T09:22:51.380Z
+[soak] iter 1: failed state=failed jobLaunch=—ms admitMint=—ms markers=10
+Updated [https://www.googleapis.com/compute/v1/projects/rhema-507501/zones/us-central1-a/instances/rhema-pr-446-worker-n9vs].
+[soak] iter 2: fresh VM boot, pg-boss ready at 2026-12-03T09:25:05.392Z
+[soak] iter 2: failed state=failed jobLaunch=—ms admitMint=—ms markers=10
+Updated [https://www.googleapis.com/compute/v1/projects/rhema-507501/zones/us-central1-a/instances/rhema-pr-446-worker-n9vs].
+[soak] iter 3: fresh VM boot, pg-boss ready at 2026-12-03T09:27:16.326Z
+[soak] iter 3: failed state=failed jobLaunch=—ms admitMint=—ms markers=10
+[soak] verdict: red

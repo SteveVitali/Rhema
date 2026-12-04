@@ -53,6 +53,7 @@ an allowlisted system operation is not permission to use the elevated pool for u
 | `packages/orchestrator/src/testing/{pg,deps}.ts` | both runners | the harness binds `txRunner`→`rhema_app_login` and `systemTxRunner`→the bootstrap handle so tests exercise the prod privilege split | test wiring |
 | `integration/src/harness.ts`, `integration/src/run-live-exit.ts` | `systemTxRunner`/`systemExec`-shaped adapters | same binding for integration | test wiring |
 | `infra/pulumi/compute.ts`, `infra/pulumi/data.ts`, `infra/pulumi/index.ts` | `SYSTEM_DATABASE_URL`/`systemDatabaseUrl`/`app-database-url` | IaC — injects the env values into api/worker service envs | intentional env wiring |
+| `infra/pulumi/worker-vm.ts` (R8COST.1, ADR-140) | `SYSTEM_DATABASE_URL` | IaC — lists it among the credential envs the VM worker resolves from Secret Manager at boot, never from instance metadata | intentional env wiring |
 
 ## Restricted roles and separate system connections
 

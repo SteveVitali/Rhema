@@ -14,6 +14,7 @@ const read = (rel: string) => readFileSync(join(REPO, rel), "utf8");
 
 const monitoring = read("infra/pulumi/monitoring.ts");
 const worker = read("apps/worker/src/main.ts");
+const workerVm = read("infra/pulumi/worker-vm.ts");
 const index = read("infra/pulumi/index.ts");
 
 describe("the §13.5 SLO wiring — registry → sweep → metric → policies → channel (REQ-ARCH-34)", () => {
@@ -44,7 +45,11 @@ describe("the §13.5 SLO wiring — registry → sweep → metric → policies �
     // template is `${metricPrefix}_slo_violations` → `rhema_slo_violations` on prod exactly,
     // `rhema_<stack>_slo_violations` on dev/pr-<n>.
     expect(monitoring).toContain('_slo_violations`');
-    expect(monitoring).toContain('textPayload:"[slo] violation"');
+    // R8COST.1 (ADR-140) — the filter is runtime-aware: `workerLines` renders
+    // `textPayload:"[slo] violation"` on Cloud Run and `jsonPayload.message:"…"` on the VM worker.
+    expect(monitoring).toContain('workerLines("[slo] violation")');
+    expect(workerVm).toContain('textField: "textPayload"');
+    expect(workerVm).toContain('textField: "jsonPayload.message"');
     expect(monitoring).toContain('key: "signal"');
     expect(monitoring).toContain("labelExtractors");
   });

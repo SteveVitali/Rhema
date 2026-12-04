@@ -1,0 +1,91 @@
+Previewing update (prod)
+
+View Live: https://app.pulumi.com/<org>/rhema/prod/updates/<n> (redacted)
+
+  pulumi:pulumi:Stack: (same)
+    [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
+    ~ gcp:billing/budget:Budget: (update)
+        [id=billingAccounts/018CB8-639CF9-C243C7/budgets/eb6df896-9eaa-4fcc-a660-d5ce1268fc09]
+        [urn=urn:pulumi:prod::rhema::gcp:billing/budget:Budget::rhema-prod-budget-50]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+      ~ amount     : {
+          ~ specifiedAmount: {
+              ~ units: "50" => "165"
+            }
+        }
+      ~ displayName: "rhema-prod — $50/mo posture alert" => "rhema-prod — $165/mo posture alert"
+    ~ gcp:container/nodePool:NodePool: (update)
+        [id=projects/rhema-507501/locations/us-central1-a/clusters/rhema-prod-run-task-gke-c13cb80/nodePools/rhema-prod-run-task-pool-647f9f4]
+        [urn=urn:pulumi:prod::rhema::gcp:container/nodePool:NodePool::rhema-prod-run-task-pool]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+      ~ nodeConfig: {
+          ~ diskSizeGb: 100 => 40
+        }
+warning: Undefined value (proxyVipAddress) will not show as a stack output.
+Resources:
+    ~ 2 to update
+    192 unchanged
+Updating (prod)
+
+View Live: https://app.pulumi.com/<org>/rhema/prod/updates/<n> (redacted)
+
+  pulumi:pulumi:Stack: (same)
+    [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
+    ~ gcp:billing/budget:Budget: (update)
+        [id=billingAccounts/018CB8-639CF9-C243C7/budgets/eb6df896-9eaa-4fcc-a660-d5ce1268fc09]
+        [urn=urn:pulumi:prod::rhema::gcp:billing/budget:Budget::rhema-prod-budget-50]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+      ~ amount     : {
+          ~ specifiedAmount: {
+              ~ units: "50" => "165"
+            }
+        }
+      ~ displayName: "rhema-prod — $50/mo posture alert" => "rhema-prod — $165/mo posture alert"
+error:   sdk-v2/provider2.go:572: sdk.helper_schema: Error updating Budget "billingAccounts/018CB8-639CF9-C243C7/budgets/eb6df896-9eaa-4fcc-a660-d5ce1268fc09": googleapi: Error 403: Your application is authenticating by using local Application Default Credentials. The billingbudgets.googleapis.com API requires a quota project, which is not set by default. To learn how to set your quota project, see https://cloud.google.com/docs/authentication/adc-troubleshooting/user-creds .
+Details:
+[
+  {
+    "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+    "domain": "googleapis.com",
+    "metadata": {
+      "consumer": "projects/764086051850",
+      "service": "billingbudgets.googleapis.com"
+    },
+    "reason": "SERVICE_DISABLED"
+  },
+  {
+    "@type": "type.googleapis.com/google.rpc.LocalizedMessage",
+    "locale": "en-US",
+    "message": "Your application is authenticating by using local Application Default Credentials. The billingbudgets.googleapis.com API requires a quota project, which is not set by default. To learn how to set your quota project, see https://cloud.google.com/docs/authentication/adc-troubleshooting/user-creds ."
+  }
+]: provider=google-beta@8.41.1
+error: 1 error occurred:
+	* updating urn:pulumi:prod::rhema::gcp:billing/budget:Budget::rhema-prod-budget-50: 1 error occurred:
+	* Error updating Budget "billingAccounts/018CB8-639CF9-C243C7/budgets/eb6df896-9eaa-4fcc-a660-d5ce1268fc09": googleapi: Error 403: Your application is authenticating by using local Application Default Credentials. The billingbudgets.googleapis.com API requires a quota project, which is not set by default. To learn how to set your quota project, see https://cloud.google.com/docs/authentication/adc-troubleshooting/user-creds .
+Details:
+[
+  {
+    "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+    "domain": "googleapis.com",
+    "metadata": {
+      "consumer": "projects/764086051850",
+      "service": "billingbudgets.googleapis.com"
+    },
+    "reason": "SERVICE_DISABLED"
+  },
+  {
+    "@type": "type.googleapis.com/google.rpc.LocalizedMessage",
+    "locale": "en-US",
+    "message": "Your application is authenticating by using local Application Default Credentials. The billingbudgets.googleapis.com API requires a quota project, which is not set by default. To learn how to set your quota project, see https://cloud.google.com/docs/authentication/adc-troubleshooting/user-creds ."
+  }
+]
+
+
+
+
+error: update failed
+Resources:
+    118 unchanged
+    <{%fg 1%}>1 errored<{%reset%}>
+
+Duration: 1m23s

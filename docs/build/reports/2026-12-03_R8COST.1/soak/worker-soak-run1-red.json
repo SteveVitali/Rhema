@@ -1,0 +1,84 @@
+{
+  "verdict": "red",
+  "records": [
+    {
+      "iteration": 1,
+      "runId": "run_r8cost_pr-446_1",
+      "revision": "rhema-pr-446-worker-n9vs@reset:2026-12-03T09:21:22.426Z",
+      "readyAt": "2026-12-03T09:22:51.380Z",
+      "sentAt": "2026-12-03T09:22:51.676Z",
+      "state": "failed",
+      "jobLaunchMs": null,
+      "admitMintMs": null,
+      "observedMs": 40233,
+      "logMarkers": [
+        "[worker] launch attempt 3/3 failed (will retry): ApiException",
+        "[worker] launch attempt 2/3 failed (will retry): ApiException",
+        "[worker] launch attempt 1/3 failed (will retry): ApiException",
+        "[worker] launch attempt 3/3 failed (will retry): ApiException",
+        "[worker] launch attempt 2/3 failed (will retry): ApiException",
+        "[worker] launch attempt 1/3 failed (will retry): ApiException",
+        "[worker] launch attempt 3/3 failed (will retry): ApiException",
+        "[worker] launch attempt 2/3 failed (will retry): ApiException",
+        "[worker] launch attempt 1/3 failed (will retry): ApiException",
+        "[worker] building GKE launcher (import @kubernetes/client-node + KubeConfig)"
+      ],
+      "classification": "failed"
+    },
+    {
+      "iteration": 2,
+      "runId": "run_r8cost_pr-446_2",
+      "revision": "rhema-pr-446-worker-n9vs@reset:2026-12-03T09:23:35.796Z",
+      "readyAt": "2026-12-03T09:25:05.392Z",
+      "sentAt": "2026-12-03T09:25:05.713Z",
+      "state": "failed",
+      "jobLaunchMs": null,
+      "admitMintMs": null,
+      "observedMs": 40308,
+      "logMarkers": [
+        "[worker] launch attempt 3/3 failed (will retry): ApiException",
+        "[worker] launch attempt 2/3 failed (will retry): ApiException",
+        "[worker] launch attempt 1/3 failed (will retry): ApiException",
+        "[worker] launch attempt 3/3 failed (will retry): ApiException",
+        "[worker] launch attempt 2/3 failed (will retry): ApiException",
+        "[worker] launch attempt 1/3 failed (will retry): ApiException",
+        "[worker] launch attempt 3/3 failed (will retry): ApiException",
+        "[worker] launch attempt 2/3 failed (will retry): ApiException",
+        "[worker] launch attempt 1/3 failed (will retry): ApiException",
+        "[worker] building GKE launcher (import @kubernetes/client-node + KubeConfig)"
+      ],
+      "classification": "failed"
+    },
+    {
+      "iteration": 3,
+      "runId": "run_r8cost_pr-446_3",
+      "revision": "rhema-pr-446-worker-n9vs@reset:2026-12-03T09:25:48.003Z",
+      "readyAt": "2026-12-03T09:27:16.326Z",
+      "sentAt": "2026-12-03T09:27:17.224Z",
+      "state": "failed",
+      "jobLaunchMs": null,
+      "admitMintMs": null,
+      "observedMs": 40484,
+      "logMarkers": [
+        "[worker] launch attempt 3/3 failed (will retry): ApiException",
+        "[worker] launch attempt 2/3 failed (will retry): ApiException",
+        "[worker] launch attempt 1/3 failed (will retry): ApiException",
+        "[worker] launch attempt 3/3 failed (will retry): ApiException",
+        "[worker] launch attempt 2/3 failed (will retry): ApiException",
+        "[worker] launch attempt 1/3 failed (will retry): ApiException",
+        "[worker] launch attempt 3/3 failed (will retry): ApiException",
+        "[worker] launch attempt 2/3 failed (will retry): ApiException",
+        "[worker] launch attempt 1/3 failed (will retry): ApiException",
+        "[worker] building GKE launcher (import @kubernetes/client-node + KubeConfig)"
+      ],
+      "classification": "failed"
+    }
+  ],
+  "fixture": {
+    "userId": "usr_r8cost",
+    "billingAccountId": "ba_r8cost",
+    "workspaceId": "ws_r8cost",
+    "projectId": "prj_r8cost",
+    "runId": "run_r8cost_pr-446_0"
+  }
+}

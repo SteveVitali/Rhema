@@ -20,6 +20,7 @@
     "infra/pulumi/compute.ts": "IaC wiring — emits the SYSTEM_DATABASE_URL env into the api/worker services",
     "infra/pulumi/data.ts": "IaC wiring — the DB urls the services' env values resolve from",
     "infra/pulumi/index.ts": "OPS.1 — composes the generated system DSN (postgres role) into the non-prod system-database-url SM version; mounts stay secretKeyRef-only",
+    "infra/pulumi/worker-vm.ts": "R8COST.1 (ADR-140) — the VM worker's env partition: names SYSTEM_DATABASE_URL as a credential that must never ride instance metadata (renderWorkerEnvFile refuses it; it resolves from a worker-only Secret Manager version)",
     "integration/src/harness.ts": "integration harness binds the system seam over the test DB",
     "integration/src/run-live-exit.ts": "live-exit runner binds a systemExec-shaped adapter",
     "packages/orchestrator/src/internal-api.ts": "OrchestratorDeps declares the systemTxRunner field",

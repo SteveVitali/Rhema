@@ -272,9 +272,12 @@ describe("SLO.1 weekly-review metrics (REQ-ARCH-34)", () => {
   it("counts every `[slo] weekly` reading on the worker, labelled by signal + status (an empty/unmeasured/error status is visible, never absent)", () => {
     expect(weeklyBlock).toContain("name: METRIC.sloWeekly");
     // The filter threads the AUTONAMED worker service name (rhema-prod-worker-cbdaf0f), not the
-    // literal Pulumi base name — a literal filter silently matches zero log entries.
-    expect(weeklyBlock).toContain('resource.labels.service_name="${workerServiceName}"');
-    expect(weeklyBlock).toContain('textPayload:"[slo] weekly {"');
+    // literal Pulumi base name — a literal filter silently matches zero log entries. R8COST.1
+    // (ADR-140): the filter is built by the runtime-aware `workerLines` over `workerLogSelector`,
+    // whose Cloud Run arm renders exactly `…service_name="<autonamed>" AND textPayload:"…"`
+    // (worker-vm.test.ts pins that string).
+    expect(weeklyBlock).toContain('filter: workerLines("[slo] weekly {")');
+    expect(SRC).toContain(".all([args.project, workerServiceName])");
     expect(weeklyBlock).toContain('metricKind: "DELTA"');
     expect(weeklyBlock).toContain('key: "signal"');
     expect(weeklyBlock).toContain('key: "status"');
