@@ -12,8 +12,15 @@
 
 import type { WorkerRuntime } from "../config/stages";
 
-/** The Docker container name — also the `cos_containers` log selector (see `workerLogSelector`). */
-export const WORKER_CONTAINER_NAME = "rhema-worker";
+/**
+ * The Docker container name — also the `cos_containers` log selector (see `workerLogSelector`).
+ * Stack-scoped: `cos_containers` log entries carry only the instance id (which changes on every
+ * autoheal/recreate), so the container name is the one stable per-stack key. A project-wide name
+ * would let a `pr-<n>` preview VM worker's lines feed prod's log metrics and alerts.
+ */
+export function workerContainerName(stack: string): string {
+  return `rhema-${stack}-worker`;
+}
 /** The network tag the health-check ingress rule targets. */
 export const WORKER_TAG = "rhema-worker";
 /**
@@ -99,6 +106,8 @@ export function buildWorkerStartupScript(): string {
     'attr() { curl -sf -H "$HDR" "$MD/attributes/$1"; }',
     "IMAGE=$(attr worker-image)",
     "PORT=$(attr worker-port)",
+    "NAME=$(attr worker-container)",
+    '[ -n "$NAME" ] || { echo "worker-startup: no worker-container name" >&2; exit 1; }',
     'TOKEN=$(curl -sf -H "$HDR" "$MD/service-accounts/default/token" | sed -n \'s/.*"access_token":"\\([^"]*\\)".*/\\1/p\')',
     '[ -n "$TOKEN" ] || { echo "worker-startup: no SA token" >&2; exit 1; }',
     "# COS mounts / read-only — Docker's credential store must live on tmpfs (the proxy.ts finding).",
@@ -122,10 +131,10 @@ export function buildWorkerStartupScript(): string {
     '  case "$VAL" in *$\'\\n\'*) echo "worker-startup: ${KEY} has a newline" >&2; exit 1 ;; esac',
     '  printf "%s=%s\\n" "$KEY" "$VAL" >> "$ENVF"',
     'done <<< "$SECRETS"',
-    `docker rm -f ${WORKER_CONTAINER_NAME} >/dev/null 2>&1 || true`,
+    'docker rm -f "$NAME" >/dev/null 2>&1 || true',
     "# -p (not --network host): COS's host iptables drop unpublished inbound ports (the proxy.ts finding),",
     "# and the MIG health check probes this port.",
-    `docker run -d --name ${WORKER_CONTAINER_NAME} --restart always --env-file "$ENVF" -p "\${PORT}:\${PORT}" "$IMAGE"`,
+    'docker run -d --name "$NAME" --restart always --env-file "$ENVF" -p "${PORT}:${PORT}" "$IMAGE"',
     'shred -u "$ENVF" 2>/dev/null || rm -f "$ENVF"',
     'echo "worker-startup: started ${IMAGE##*@}"',
     "",
@@ -153,6 +162,7 @@ export function workerLogSelector(
   runtime: WorkerRuntime,
   project: string,
   workerServiceName: string,
+  stack: string,
 ): WorkerLogSelector {
   if (runtime === "gce") {
     return {
@@ -160,7 +170,7 @@ export function workerLogSelector(
       textField: "jsonPayload.message",
       baseFilter:
         `resource.type="gce_instance" AND logName="projects/${project}/logs/cos_containers" AND ` +
-        `jsonPayload."cos.googleapis.com/container_name"="${WORKER_CONTAINER_NAME}"`,
+        `jsonPayload."cos.googleapis.com/container_name"="${workerContainerName(stack)}"`,
     };
   }
   return {

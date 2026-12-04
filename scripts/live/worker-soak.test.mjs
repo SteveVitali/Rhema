@@ -199,12 +199,12 @@ describe("R8COST.1 — --runtime gce aims the soak at the VM worker (ADR-140)", 
     expect(() => parseArgs([...ARGS, "--runtime", "lambda"])).toThrow(/--runtime must be one of/);
   });
 
-  it("pins the gce log filter to the soak's own instance id (the container name is shared project-wide)", () => {
+  it("pins the gce log filter to the stack-scoped container name and the soak's own instance id", () => {
     const args = parseArgs([...ARGS, "--runtime", "gce"]);
     const f = workerLogFilter(args, { instanceId: "123" }, "2026-12-03T00:00:00Z");
     expect(f).toContain('resource.labels.instance_id="123"');
     expect(f).toContain('logName="projects/rhema-507501/logs/cos_containers"');
-    expect(f).toContain('jsonPayload."cos.googleapis.com/container_name"="rhema-worker"');
+    expect(f).toContain('jsonPayload."cos.googleapis.com/container_name"="rhema-pr-7-worker"');
     // the Cloud Run arm is the pre-R8COST.1 filter, unchanged
     expect(workerLogFilter(parseArgs(ARGS), "rhema-pr-7-worker-abc", "T")).toBe(
       'resource.type="cloud_run_revision" AND resource.labels.service_name="rhema-pr-7-worker-abc" AND timestamp>="T"',

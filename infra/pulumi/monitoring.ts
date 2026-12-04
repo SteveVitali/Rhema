@@ -130,9 +130,9 @@ export function createMonitoring(args: MonitoringArgs): {
   const workerRuntime: WorkerRuntime = args.workerRuntime ?? "cloud-run";
   const workerLog = pulumi
     .all([args.project, workerServiceName])
-    .apply(([p, n]) => workerLogSelector(workerRuntime, p, n));
-  const workerText = workerLogSelector(workerRuntime, "", "").textField;
-  const workerResourceType = workerLogSelector(workerRuntime, "", "").resourceType;
+    .apply(([p, n]) => workerLogSelector(workerRuntime, p, n, stack));
+  const workerText = workerLogSelector(workerRuntime, "", "", stack).textField;
+  const workerResourceType = workerLogSelector(workerRuntime, "", "", stack).resourceType;
   const workerLines = (needle: string) =>
     workerLog.apply((s) => `${s.baseFilter} AND ${s.textField}:"${needle}"`);
 
@@ -602,6 +602,44 @@ export function createMonitoring(args: MonitoringArgs): {
     alertStrategy: { autoClose: "3600s" },
     enabled: true,
   }, workerCronTicks ? { dependsOn: [workerCronTicks] } : undefined);
+
+  // R8COST.1 follow-up (ADR-140; D-R8COST.1-1) — the run-launch failure tripwire. The worker logs
+  // `[worker] launch attempt N/3 failed (will retry): …` for every failed GKE Job launch
+  // (apps/worker/src/main.ts), so a run whose launch exhausts its three attempts emits three lines.
+  // This is the class the VM cutover could introduce and no other policy sees: a launch that never
+  // happens records no `run_start_stage_ms` sample, so the latency SLO stays silent (the R8COST.1
+  // pr-446 soak's first RED was exactly this: `secrets is forbidden` on every attempt). Threshold
+  // > 2 lines in 10 min = at least one fully failed launch; a single transient retry stays quiet.
+  // Runtime-aware through `workerLines`, so it follows the worker on Cloud Run or the VM.
+  const workerLaunchFailures = new gcp.logging.Metric(`rhema-${stack}-worker-launch-failures`, {
+    name: `${metricPrefix}_worker_launch_failures`,
+    project,
+    filter: workerLines("[worker] launch attempt"),
+    metricDescriptor: { metricKind: "DELTA", valueType: "INT64", unit: "1" },
+  });
+  new gcp.monitoring.AlertPolicy(`rhema-${stack}-worker-launch-failures`, {
+    displayName: `run launch failing — worker GKE Job launch attempts (${stack})`,
+    project,
+    combiner: "OR",
+    conditions: [
+      {
+        displayName: "worker logged > 2 failed launch attempts in 10 min",
+        conditionThreshold: {
+          filter: `metric.type="logging.googleapis.com/user/${metricPrefix}_worker_launch_failures" AND resource.type="${workerResourceType}"`,
+          comparison: "COMPARISON_GT",
+          thresholdValue: 2,
+          duration: "0s",
+          aggregations: [
+            { alignmentPeriod: "600s", perSeriesAligner: "ALIGN_SUM", crossSeriesReducer: "REDUCE_SUM" },
+          ],
+          trigger: { count: 1 },
+        },
+      },
+    ],
+    notificationChannels: channels,
+    alertStrategy: { autoClose: "3600s" },
+    enabled: true,
+  }, { dependsOn: [workerLaunchFailures] });
 
   // The §13.5 dashboard — one widget per probe signal's breach counter + the api request latency/error
   // tiles + the availability SLO tile (select_slo_health over the Slo resource, name interpolated after

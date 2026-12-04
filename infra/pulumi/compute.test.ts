@@ -447,6 +447,7 @@ describe("R8COST.1 — the VM worker (ADR-140)", () => {
   it("runs the same image + the same env list as the Cloud Run worker", () => {
     expect(vmBlock).toContain("[...workerEnvs, ...workerLoopEnvs()]");
     expect(vmBlock).toContain('"worker-image": imageFor("worker")');
+    expect(vmBlock).toContain('"worker-container": workerContainerName(stack)');
   });
 
   it("never puts a credential in instance metadata — secretKeyRefs and config credentials become SM references", () => {
