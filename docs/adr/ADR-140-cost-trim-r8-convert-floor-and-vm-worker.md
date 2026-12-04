@@ -128,3 +128,9 @@ The VM worker:
   `up`.
 - The E2 commitment's renewal decision (expires 2027-11-18). Without the commitment, Tier 3 is
   neutral; re-price it against Cloud Run then.
+
+## Dated note — 2026-12-04
+
+The Tier 3 cutover is applied: prod moved to `"both"` on 2026-12-03 and to `"gce"` on 2026-12-04
+after a 24 h soak. The Cloud Run worker is deleted and monitoring reads the VM. The one remaining
+check is the first real prod Review launched from the VM (`D-R8COST.1-1`).

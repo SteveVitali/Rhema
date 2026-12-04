@@ -668,7 +668,9 @@ export const STAGES: Record<StageKind, StageConfig> = {
     // `up`: `"cloud-run"` → `"both"` (VM joins; soak) → `"gce"` (Cloud Run worker deleted).
     // Rollback from either is the reverse flip. 2026-12-03: `"both"` after the pr-446 soak went
     // GREEN (3/3 launches ≈2.0 s from fresh VM boots; reports/2026-12-03_R8COST.1/soak/).
-    workerRuntime: "both",
+    // 2026-12-04: `"gce"` after a 24 h `"both"` soak on prod — VM HEALTHY throughout, no autoheal
+    // or container restart, both workers drained the shared queues with zero error lines.
+    workerRuntime: "gce",
     workerVm: WORKER_VM,
   },
 };
