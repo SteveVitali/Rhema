@@ -231,7 +231,9 @@ runbook is exactly how `collabDatabaseUrl` drifted):
 # Never hand-edit a copy — that copy-then-edit pattern is exactly the Stage B drift OPS.2 retired.
 gcloud builds submit --config infra/cloudbuild/image-set.yaml --project rhema-507501 \
   --substitutions _AR=us-central1-docker.pkg.dev/rhema-507501/rhema-prod,_TAG=prod,_GIT_SHA=$(git rev-parse HEAD)
-# subset rebuild: append `,_SERVICES=api,web`
+# subset rebuild: the _SERVICES value carries commas, so switch gcloud's dict delimiter (2026-12-04 —
+# the plain `,_SERVICES=api,web` append fails "Bad syntax for dict arg"):
+#   --substitutions "^|^_AR=…|_TAG=prod|_GIT_SHA=$(git rev-parse HEAD)|_SERVICES=api,web"
 # then capture each pushed digest:
 gcloud artifacts docker images list us-central1-docker.pkg.dev/rhema-507501/rhema-prod \
   --include-tags --format='table(package,tag,digest)'

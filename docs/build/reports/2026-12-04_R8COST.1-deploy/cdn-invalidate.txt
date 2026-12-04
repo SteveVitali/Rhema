@@ -1,0 +1,3 @@
+[cdn-invalidate-demo] executing: gcloud compute url-maps invalidate-cdn-cache rhema-prod-urlmap-6f2b86e --path /bff/p/demo~* --project rhema-507501 --host rhema.tools
+Completed invalidation for [https://www.googleapis.com/compute/v1/projects/rhema-507501/global/urlMaps/rhema-prod-urlmap-6f2b86e].
+[cdn-invalidate-demo] invalidation submitted for '/bff/p/demo~*' on url-map 'rhema-prod-urlmap-6f2b86e' host 'rhema.tools' — the operation is eventually consistent (Cloud CDN polls propagation per edge)

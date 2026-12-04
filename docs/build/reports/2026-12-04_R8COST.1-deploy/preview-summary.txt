@@ -1,0 +1,26 @@
+    [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
+    ~ gcp:logging/metric:Metric: (update)
+        [urn=urn:pulumi:prod::rhema::gcp:logging/metric:Metric::rhema-prod-worker-launch-failures]
+    ~ gcp:artifactregistry/repository:Repository: (update)
+        [urn=urn:pulumi:prod::rhema::gcp:artifactregistry/repository:Repository::rhema-prod-images]
+    ~ gcp:logging/metric:Metric: (update)
+        [urn=urn:pulumi:prod::rhema::gcp:logging/metric:Metric::rhema-prod-worker-cron-ticks]
+    ~ gcp:logging/metric:Metric: (update)
+        [urn=urn:pulumi:prod::rhema::gcp:logging/metric:Metric::rhema-prod-slo-weekly]
+    ~ gcp:logging/metric:Metric: (update)
+        [urn=urn:pulumi:prod::rhema::gcp:logging/metric:Metric::rhema-prod-slo-weekly-value]
+    ~ gcp:logging/metric:Metric: (update)
+        [urn=urn:pulumi:prod::rhema::gcp:logging/metric:Metric::rhema-prod-slo-violations]
+    ~ gcp:cloudrunv2/service:Service: (update)
+        [urn=urn:pulumi:prod::rhema::gcp:cloudrunv2/service:Service::rhema-prod-web]
+    ~ gcp:cloudrunv2/service:Service: (update)
+        [urn=urn:pulumi:prod::rhema::gcp:cloudrunv2/service:Service::rhema-prod-collab]
+    ~ gcp:cloudrunv2/service:Service: (update)
+        [urn=urn:pulumi:prod::rhema::gcp:cloudrunv2/service:Service::rhema-prod-api]
+        [urn=urn:pulumi:prod::rhema::gcp:compute/instanceTemplate:InstanceTemplate::rhema-prod-worker-tmpl]
+    ~ gcp:compute/instanceGroupManager:InstanceGroupManager: (update)
+        [urn=urn:pulumi:prod::rhema::gcp:compute/instanceGroupManager:InstanceGroupManager::rhema-prod-worker-mig]
+Resources:
+    ~ 10 to update
+    +-1 to replace
+    11 changes. 194 unchanged

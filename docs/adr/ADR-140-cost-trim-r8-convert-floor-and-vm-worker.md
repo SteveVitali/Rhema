@@ -134,3 +134,16 @@ The VM worker:
 The Tier 3 cutover is applied: prod moved to `"both"` on 2026-12-03 and to `"gce"` on 2026-12-04
 after a 24 h soak. The Cloud Run worker is deleted and monitoring reads the VM. The one remaining
 check is the first real prod Review launched from the VM (`D-R8COST.1-1`).
+
+## Dated note — 2026-12-04 (follow-up #447)
+
+- **Container name.** The VM worker's container is now `rhema-<stack>-worker`, passed in instance
+  metadata as `worker-container`; the startup script fails closed without it. `cos_containers`
+  entries carry only the instance id, so the original shared name `rhema-worker` made the `gce` log
+  selector project-wide: a `pr-<n>` preview VM worker would have fed prod's SLO, cron-tick, and
+  launch metrics.
+- **Launch-failure alert.** A run-launch failure log metric and alert
+  (`rhema_<stack>_worker_launch_failures`, > 2 in 10 min) now cover the gap the latency SLO cannot
+  see: a launch that never happens records no `run_start_stage_ms` sample.
+- **Deployed.** Both changes are live on prod at `5f4ade03`
+  (`docs/build/reports/2026-12-04_R8COST.1-deploy/`).
