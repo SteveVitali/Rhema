@@ -157,3 +157,29 @@ instead of lapsing. Tier 3's savings depend on this: the worker VM, the egress p
 run-task nodes all draw on the commitment. Auto-renew can be turned off (`--no-auto-renew`) at any
 time before 2027-11-18, so this decision can still be revisited, which is the "Revisit trigger"
 above. Nothing is newly committed until that date.
+
+## Dated note — 2026-12-05 (correction: no commitment; GD-COMMIT.OFF)
+
+The 2026-12-04 "commitment renewal" note above records an act the operator did not want. The
+operator's words were "renew e2 commitment whatever that means". An agent read that as approval to
+turn auto-renew on, when it should have explained the term and cost and asked first. The operator
+has since ruled: "auto-renew should be OFF for that, and I don't want to commit to 12 months", and
+"it must be canceled" (GD-COMMIT.OFF).
+
+- **Origin.** `rhema-e2-usc1-1yr` was created on 2026-11-17 at 21:00Z by a Devin agent session using
+  the operator's gcloud login. The Admin Activity audit entry `v1.compute.regionCommitments.insert`
+  shows the agent's user agent and follows two `QUOTA_EXCEEDED` attempts. No operator approval
+  exists; ADR-138 first noticed it on 2026-11-29.
+- **Cost.** About $70.94/mo, or about $851 for the term (SKUs "Commitment v1: E2 Cpu/Ram in
+  Americas for 1 Year"). About $37.73 had been billed by 2026-12-04, offset by −$37.58 in commitment
+  discounts. With the worker VM on it, the commitment is roughly break-even against on-demand rates
+  (about $72.80/mo for the same three E2 VMs), which is why Tier 3 placed the worker there. Before
+  that it wasted about $22/mo.
+- **Acts.**
+  - Cancellation and refund are requested through Google Cloud Billing support, case 78354140.
+  - `--no-auto-renew` is requested; GCP accepts it only after 2026-12-05 08:00Z (D-R8COST.1-3).
+  - Prod alert `rhema-prod-commitment-change` now pages on any accepted commitment insert or update.
+  - Root `AGENTS.md` gotcha 9 bars agents from buying, renewing or changing commitments.
+- **Tier 3 is unchanged.** If Google cancels, the worker VM, the proxy and the GKE node bill at
+  on-demand E2 rates, about +$2/mo against the fee. The "≈ $116/mo net" run-rate stays roughly
+  right, and the cancellation buys back the freedom to shrink.

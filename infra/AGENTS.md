@@ -80,6 +80,8 @@ pnpm exec vitest run infra scripts/live/preview-stack.test.mjs
 6. **Budget and safety decisions live outside static defaults.** Read current operator rulings and
    deferrals before running a funded window, changing account modes, or applying cloud mutations.
    Documentation cleanup grants no new spending or deployment authorization.
+   Billing commitments (committed-use discounts, reservations tied to them, auto-renew) are
+   operator-only and never an agent's act, whatever the wording of the request: root gotcha 9.
 7. **Renderer rollback is a code rollback.** Use `git revert` + redeploy; the SPA renderer flags,
    request overrides, and Pulumi `rhema:spaSurfaces` key are deleted and must stay deleted.
 8. **A web deploy ends with two recorded acts.** The image build asserts the demo corpus rides

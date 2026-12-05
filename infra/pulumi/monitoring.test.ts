@@ -152,16 +152,16 @@ describe("R6OPS.2 ops-alert NotificationChannel (F-R6OPS.1-1)", () => {
   });
 
   it("is referenced by every AlertPolicy — route-5xx, per-signal SLO, burn-rate, uptime, absence", () => {
-    // Six AlertPolicy construction sites exist: route-5xx + the SLO_ALERT_SIGNALS map + the
+    // Seven AlertPolicy construction sites exist: route-5xx + the SLO_ALERT_SIGNALS map + the
     // RH-20 burn-rate policy + the RH-22 uptime-failure policy + the RH-22 no-data/absence
-    // policy + the R8COST.1 worker launch-failure tripwire. Every one must carry the derived
-    // `channels` binding verbatim.
-    expect(SRC.match(/new gcp\.monitoring\.AlertPolicy/g)).toHaveLength(6);
+    // policy + the R8COST.1 worker launch-failure tripwire + the prod-only commitment-change
+    // tripwire (GCP case 78354140). Every one must carry the derived `channels` binding verbatim.
+    expect(SRC.match(/new gcp\.monitoring\.AlertPolicy/g)).toHaveLength(7);
     expect(policyBlock).toContain("notificationChannels: channels");
     expect(sloPolicyBlock).toContain("notificationChannels: channels");
     // No policy site may bind an empty literal or a hand-rolled channel list.
     expect(SRC).not.toContain("notificationChannels: []");
-    expect(SRC.match(/notificationChannels: channels/g)).toHaveLength(6);
+    expect(SRC.match(/notificationChannels: channels/g)).toHaveLength(7);
   });
 });
 
@@ -325,5 +325,56 @@ describe("R8COST.1 follow-up — run-launch failure tripwire (D-R8COST.1-1)", ()
     expect(block).toContain('perSeriesAligner: "ALIGN_SUM"');
     expect(block).toContain("notificationChannels: channels");
     expect(block).toContain("dependsOn: [workerLaunchFailures]");
+  });
+});
+
+describe("commitment-change tripwire (2026-12-04, GCP case 78354140)", () => {
+  const block = SRC.slice(
+    SRC.indexOf("the commitment-change tripwire"),
+    SRC.indexOf("// The §13.5 dashboard"),
+  );
+  const filterOf = (b: string): string => {
+    const m = b.match(/filter: \[([\s\S]*?)\]\.join\(" AND "\)/);
+    if (!m?.[1]) throw new Error("commitment filter array not found");
+    // each element is a single- or double-quoted literal; undo the source-level `\\` escaping
+    const parts = [...m[1].matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map((x) =>
+      (x[1] ?? x[2] ?? "").replace(/\\\\/g, "\\"),
+    );
+    return parts.join(" AND ");
+  };
+
+  it("is owned by prod only — commitments are project-scoped, so previews must not duplicate it", () => {
+    expect(block).toContain('if (stack === "prod") {');
+    expect(block).toContain("new gcp.monitoring.AlertPolicy(`rhema-${stack}-commitment-change`");
+  });
+
+  it("matches every regional-commitment create/change in the Admin Activity audit log", () => {
+    const filter = filterOf(block);
+    expect(filter).toContain('logName:"cloudaudit.googleapis.com%2Factivity"');
+    expect(filter).toContain('protoPayload.serviceName="compute.googleapis.com"');
+    expect(filter).toContain(" AND operation.first=true");
+    const re = new RegExp(filter.match(/methodName=~"(.+?)"/)![1]!);
+    // the exact method names the 2026-11-17 purchase and the 2026-12-04 auto-renew edit logged
+    for (const m of [
+      "v1.compute.regionCommitments.insert",
+      "v1.compute.regionCommitments.update",
+      "beta.compute.regionCommitments.insert",
+      "v1.compute.regionCommitments.updateReservations",
+    ]) expect(re.test(m), m).toBe(true);
+    for (const m of ["v1.compute.regionCommitments.get", "v1.compute.regionCommitments.list", "v1.compute.instances.insert"])
+      expect(re.test(m), m).toBe(false);
+  });
+
+  it("pages once per accepted request, never for up-front rejections (the 2026-12-05 retry loop)", () => {
+    // accepted requests open a long-running operation; its first entry is the one that pages
+    expect(block).toContain('"operation.first=true"');
+  });
+
+  it("pages the ops channels on a single matching entry (log-match, rate-limited, not a metric threshold)", () => {
+    expect(block).toContain("conditionMatchedLog: {");
+    expect(block).not.toContain("conditionThreshold");
+    expect(block).toContain("notificationChannels: channels");
+    expect(block).toContain('notificationRateLimit: { period: "300s" }');
+    expect(block).toContain("enabled: true");
   });
 });
