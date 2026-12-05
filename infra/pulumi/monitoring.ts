@@ -641,6 +641,55 @@ export function createMonitoring(args: MonitoringArgs): {
     enabled: true,
   }, { dependsOn: [workerLaunchFailures] });
 
+  // 2026-12-04 (operator, GCP case 78354140) — the commitment-change tripwire. On 2026-11-17 an
+  // automated coding agent bought a 12-month E2 committed-use discount (`rhema-e2-usc1-1yr`) under
+  // the operator's gcloud login. Nothing paged, and the purchase went unnoticed for 17 days. On
+  // 2026-12-04 another session turned its auto-renew on without approval. A commitment can't be
+  // cancelled through the console or the API, so the only defence is noticing at once. This pages
+  // on every Admin Activity audit entry for an accepted request that creates or changes a regional
+  // commitment (insert, update, updateReservations, any API version). It matches the log entry
+  // directly, with no metric in between, so a single purchase is enough to page. Commitments are
+  // scoped to the project, not to a stack, so only prod owns this policy; preview stacks in the
+  // same project would otherwise page several times for one event.
+  if (stack === "prod") {
+    new gcp.monitoring.AlertPolicy(`rhema-${stack}-commitment-change`, {
+      displayName: "GCP committed-use commitment created or changed",
+      project,
+      combiner: "OR",
+      conditions: [
+        {
+          displayName: "Admin Activity audit log: regionCommitments insert/update",
+          conditionMatchedLog: {
+            filter: [
+              'logName:"cloudaudit.googleapis.com%2Factivity"',
+              'protoPayload.serviceName="compute.googleapis.com"',
+              'protoPayload.methodName=~"\\.compute\\.regionCommitments\\.(insert|update|updateReservations)$"',
+              // One entry per ACCEPTED request (its long-running operation's first entry), so a
+              // purchase that later fails on quota still pages, while a request GCP rejects up
+              // front (no operation, e.g. a retry blocked by a pending change) stays silent.
+              "operation.first=true",
+            ].join(" AND "),
+            labelExtractors: {
+              method: "EXTRACT(protoPayload.methodName)",
+              commitment: "EXTRACT(protoPayload.resourceName)",
+            },
+          },
+        },
+      ],
+      documentation: {
+        mimeType: "text/markdown",
+        content:
+          "A committed-use **commitment was created or changed** in this project. A commitment is a 1- or 3-year " +
+          "spend obligation that the console and API cannot cancel. Check the audit entry's principal and user agent " +
+          "immediately. If nobody intended it, open a Cloud Billing support case at once (see GCP case 78354140, " +
+          "2026-12-04), and confirm that auto-renew is OFF with `gcloud compute commitments list`.",
+      },
+      notificationChannels: channels,
+      alertStrategy: { notificationRateLimit: { period: "300s" }, autoClose: "1800s" },
+      enabled: true,
+    });
+  }
+
   // The §13.5 dashboard — one widget per probe signal's breach counter + the api request latency/error
   // tiles + the availability SLO tile (select_slo_health over the Slo resource, name interpolated after
   // the Slo exists). dashboardJson is the Cloud Monitoring grid layout.

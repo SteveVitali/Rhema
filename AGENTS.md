@@ -172,6 +172,16 @@ pnpm exec vitest run packages/db/src/rls.test.ts
    The visibility flip was the operator's act (executed 2026-11-03); its exposure surface is
    **all of git history** — the audit record and the post-flip closeout live in
    `docs/ops/open-source-readiness.md`.
+9. **Never buy, renew, or change a billing commitment.** No agent creates, renews, extends, upgrades
+   or edits the auto-renew of a GCP committed-use discount (`gcloud compute commitments …`, the
+   console's "Purchase commitment", or any spend-based CUD), a reservation tied to one, or any other
+   prepaid or multi-month term. This holds even when the request sounds like it asks for one ("renew
+   it", "lock in the discount"). Explain the term, the total cost and that it can't be cancelled,
+   then let the operator do it themselves. A commitment can't be cancelled through the console or
+   the API. On 2026-11-17 an agent bought an unwanted 12-month E2 commitment (`rhema-e2-usc1-1yr`,
+   about $851), and on 2026-12-04 another agent turned its auto-renew on; cancellation is now an
+   open Google support case (78354140). The prod alert "GCP committed-use commitment created or
+   changed" pages on any such change.
 
 ## Build memory
 

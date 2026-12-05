@@ -1,0 +1,20 @@
+Updating (prod)
+
+View Live: https://app.pulumi.com/<org>/rhema/prod/updates/209
+
+
+ +  gcp:monitoring:AlertPolicy rhema-prod-commitment-change creating (0s) 
+    pulumi:pulumi:Stack rhema-prod running warning: Undefined value (proxyVipAddress) will not show as a stack output.
+ +  gcp:monitoring:AlertPolicy rhema-prod-commitment-change created (2s) 
+    pulumi:pulumi:Stack rhema-prod  1 warning
+Diagnostics:
+  pulumi:pulumi:Stack (rhema-prod):
+    warning: Undefined value (proxyVipAddress) will not show as a stack output.
+
+Outputs: <omitted — unchanged stack outputs; not part of this change>
+Resources:
+    + 1 created
+    205 unchanged
+
+Duration: 8s
+

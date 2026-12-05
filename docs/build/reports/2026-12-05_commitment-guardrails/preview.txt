@@ -1,0 +1,43 @@
+Previewing update (prod)
+
+View Live: https://app.pulumi.com/<org>/rhema/prod/previews/0ac49406-0b76-4ce6-9519-27d9c82e8365
+
+  pulumi:pulumi:Stack: (same)
+    [urn=urn:pulumi:prod::rhema::pulumi:pulumi:Stack::rhema-prod]
+    + gcp:monitoring/alertPolicy:AlertPolicy: (create)
+        [urn=urn:pulumi:prod::rhema::gcp:monitoring/alertPolicy:AlertPolicy::rhema-prod-commitment-change]
+        [provider=urn:pulumi:prod::rhema::pulumi:providers:gcp::default_8_41_1::4cf7e9ea-271d-4442-9b1c-8c4d0b19caa1]
+        alertStrategy       : {
+            autoClose            : "1800s"
+            notificationRateLimit: {
+                period    : "300s"
+            }
+        }
+        combiner            : "OR"
+        conditions          : [
+            [0]: {
+                conditionMatchedLog: {
+                    filter         : "logName:\"cloudaudit.googleapis.com%2Factivity\" AND protoPayload.serviceName=\"compute.googleapis.com\" AND protoPayload.methodName=~\"\\.compute\\.regionCo..."
+                    labelExtractors: {
+                        commitment: "EXTRACT(protoPayload.resourceName)"
+                        method    : "EXTRACT(protoPayload.methodName)"
+                    }
+                }
+                displayName        : "Admin Activity audit log: regionCommitments insert/update"
+            }
+        ]
+        displayName         : "GCP committed-use commitment created or changed"
+        documentation       : {
+            content   : "A committed-use **commitment was created or changed** in this project. A commitment is a 1- or 3-year spend obligation that the console and API cannot..."
+            mimeType  : "text/markdown"
+        }
+        enabled             : true
+        notificationChannels: [
+            [0]: "projects/rhema-507501/notificationChannels/<id>"
+            [1]: "projects/rhema-507501/notificationChannels/<id>"
+        ]
+        project             : "rhema-507501"
+warning: Undefined value (proxyVipAddress) will not show as a stack output.
+Resources:
+    + 1 to create
+    205 unchanged
