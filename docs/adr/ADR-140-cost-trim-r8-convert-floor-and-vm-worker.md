@@ -147,3 +147,13 @@ check is the first real prod Review launched from the VM (`D-R8COST.1-1`).
   see: a launch that never happens records no `run_start_stage_ms` sample.
 - **Deployed.** Both changes are live on prod at `5f4ade03`
   (`docs/build/reports/2026-12-04_R8COST.1-deploy/`).
+
+## Dated note — 2026-12-04 (commitment renewal)
+
+The operator asked for the E2 commitment to be renewed ("renew e2 commitment"). Auto-renew is now
+ON for `rhema-e2-usc1-1yr` (`gcloud compute commitments update --auto-renew`, confirmed
+`autoRenew: True`). At 2027-11-18 it rolls into a new 12-month term at the same 6 vCPU / 8 GB
+instead of lapsing. Tier 3's savings depend on this: the worker VM, the egress proxy, and the GKE
+run-task nodes all draw on the commitment. Auto-renew can be turned off (`--no-auto-renew`) at any
+time before 2027-11-18, so this decision can still be revisited, which is the "Revisit trigger"
+above. Nothing is newly committed until that date.

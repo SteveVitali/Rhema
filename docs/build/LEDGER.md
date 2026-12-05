@@ -1882,3 +1882,7 @@ decomposition) predate the convention and remain in the prior region verbatim._
     - **Provenance PASS** on both hosts @ `5f4ade03`. VM worker `lw8t` HEALTHY and booted clean under `rhema-prod-worker`. collab WS upgrade 101. CDN `/bff/p/demo~*` invalidated. `deployments` row `prod:5f4ade03…` with all 10 digests (IAP tunnel, DSN never printed). Rollback recipe committed.
   - Runbook fix: the subset `_SERVICES` substitution needs `^|^`.
   - Evidence: `reports/2026-12-04_R8COST.1-deploy/` · branch `stevenvitali/r8cost-deploy`
+- 2026-12-04 — R8COST.1 session close (operator: "get main checkout onto latest main and renew e2 commitment … then close out the session. not sure real review from VM is necessary"):
+  - E2 commitment `rhema-e2-usc1-1yr` auto-renew turned **ON** (12-month roll at 2027-11-18; reversible with `--no-auto-renew` until then; ADR-140 dated note).
+  - D-R8COST.1-1 is a passive watch per the operator.
+  - The main checkout's six unpushed 11-28/29 records commits were landed by this PR (including GD-PAIDCRON.OFF, whose `journeys.yml` change had never reached main); its obsolete `Pulumi.prod.yaml` pins were stashed.
