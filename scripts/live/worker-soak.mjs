@@ -356,8 +356,9 @@ function resolveGceTarget(args, g = gcloud) {
 
 /**
  * gce: give the iteration a cold process per `--cold-boot`, then wait for the worker's own
- * pg-boss-ready line. `bootMs` = the boot command → that line's own log timestamp. A recreate can
- * change the instance, so the (re-resolved) target is returned.
+ * pg-boss-ready line. `bootMs` = the boot command → that line's own log timestamp. A ready line
+ * logged after the command is the only proof of a new process: a MIG recreate swaps the boot disk
+ * but may keep the instance id (live finding, pr-453). The target is re-resolved in case it doesn't.
  */
 async function coldBootAndWaitReady(args, target, g, sleep) {
   const bootAt = new Date().toISOString();
@@ -372,15 +373,10 @@ async function coldBootAndWaitReady(args, target, g, sleep) {
   );
   if (r.status !== 0) throw new Error(`worker-soak: instance ${args.coldBoot} failed for ${target.instance}`);
   const deadline = Date.now() + args.revisionWaitMs;
-  let current = recreate ? null : target;
   while (Date.now() < deadline) {
     await sleep(10_000);
-    if (!current) {
-      const next = resolveGceTarget(args, g);
-      // the old VM still answers while the MIG deletes it — only a NEW instance id counts
-      if (!next || next.instanceId === target.instanceId) continue;
-      current = next;
-    }
+    const current = recreate ? resolveGceTarget(args, g) : target;
+    if (!current) continue; // mid-replacement
     const readyAt = firstMarkerAt(readWorkerEntries(args, current, bootAt, g), args.runtime, GCE_READY_MARKER);
     if (readyAt) return { target: current, bootAt, readyAt, bootMs: Date.parse(readyAt) - Date.parse(bootAt) };
   }

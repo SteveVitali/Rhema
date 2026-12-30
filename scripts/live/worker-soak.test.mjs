@@ -245,18 +245,18 @@ describe("R8COST.1 — --runtime gce aims the soak at the VM worker (ADR-140)", 
     expect(firstMarkerAt(entries.slice(2), "gce", GCE_READY_MARKER)).toBeNull();
   });
 
-  it("recreate: waits for the NEW instance, measures boot from its log line, and aims the log read at it", async () => {
+  it("recreate: ready means a ready line logged AFTER the command, on the re-resolved instance", async () => {
     process.env.RHEMA_SOAK_DATABASE_URL = "postgres://x";
     const calls = [];
-    let lists = 0;
+    let polls = 0;
     const reply = (v) => ({ status: 0, stdout: JSON.stringify(v) });
     const g = (a) => {
       calls.push(a.join(" "));
       if (a.includes("recreate-instances")) return reply([]);
-      if (a.includes("list-instances")) return reply([{ instance: "zones/z/instances/rhema-pr-7-worker-aa" }]);
+      // mid-replacement the MIG lists no instance: the driver must keep waiting, not fail
+      if (a.includes("list-instances")) return reply(++polls > 1 ? [{ instance: "zones/z/instances/rhema-pr-7-worker-aa" }] : []);
       if (a[0] === "compute" && a.includes("list")) return reply([{ name: "rhema-pr-7-worker-mig-a1" }]);
-      // the old VM (id 1) still answers the first describe after the recreate call
-      if (a.includes("describe")) return reply({ id: ++lists > 1 ? "2" : "1", machineType: "x/e2-small", status: "RUNNING" });
+      if (a.includes("describe")) return reply({ id: "2", machineType: "x/e2-small", status: "RUNNING" });
       if (a[0] === "logging") {
         return reply([{ timestamp: new Date(Date.now() + 40_000).toISOString(), jsonPayload: { message: GCE_READY_MARKER } }]);
       }
@@ -275,9 +275,10 @@ describe("R8COST.1 — --runtime gce aims the soak at the VM worker (ADR-140)", 
     expect(res.verdict).toBe("green");
     expect(res.records[0].machineType).toBe("e2-small");
     expect(res.records[0].bootMs).toBeGreaterThan(30_000);
-    expect(lists).toBe(2);
+    expect(polls).toBe(2);
     const logReads = calls.filter((c) => c.startsWith("logging"));
     expect(logReads.length).toBeGreaterThan(0);
-    expect(logReads.every((c) => c.includes('instance_id="2"'))).toBe(true);
+    // the filter's time floor is the recreate command, so the old process's ready line can't match
+    expect(logReads.every((c) => c.includes('instance_id="2"') && c.includes("timestamp>="))).toBe(true);
   });
 });

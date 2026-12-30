@@ -1,0 +1,136 @@
+# e2-small — raw soak output, preview pr-453, 2026-12-30 (driver lines, then the VM snapshot, per run)
+
+## reset-1
+[soak] worker VM rhema-pr-453-worker-qct8 (rhema-pr-453-worker-mig-d5c68f1) e2-small status=RUNNING health=HEALTHY
+[soak] iter 1: cold boot (reset), pg-boss ready at 2026-12-30T06:38:56.096027717Z boot=26641ms
+[soak] iter 1: clean state=provisioning jobLaunch=1999ms admitMint=49ms markers=0
+[soak] verdict: green
+=== e2-small reset 1 vm=rhema-pr-453-worker-qct8 type=e2-small at=2026-12-30T06:40:01Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:38:49.066742824Z
+MemTotal:        2020636 kB
+MemFree:         1117848 kB
+MemAvailable:    1513628 kB
+Cached:           477272 kB
+SwapTotal:             0 kB
+VmHWM:	  213124 kB
+VmRSS:	  213124 kB
+kernelOomLines=0
+uptimeSec=86.62 load=0.30 0.17 0.06 nproc=2
+cpu  1731 0 1092 13608 629 0 51 5 0 0
+heapLimitMB=1011
+
+## reset-2
+[soak] worker VM rhema-pr-453-worker-qct8 (rhema-pr-453-worker-mig-d5c68f1) e2-small status=RUNNING health=HEALTHY
+[soak] iter 2: cold boot (reset), pg-boss ready at 2026-12-30T06:40:36.766056080Z boot=26209ms
+[soak] iter 2: clean state=provisioning jobLaunch=1834ms admitMint=38ms markers=0
+[soak] verdict: green
+=== e2-small reset 2 vm=rhema-pr-453-worker-qct8 type=e2-small at=2026-12-30T06:41:53Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:40:29.77334473Z
+MemTotal:        2020636 kB
+MemFree:         1118188 kB
+MemAvailable:    1520344 kB
+Cached:           482620 kB
+SwapTotal:             0 kB
+VmHWM:	  214704 kB
+VmRSS:	  195988 kB
+kernelOomLines=0
+uptimeSec=98.28 load=0.14 0.08 0.03 nproc=2
+cpu  1809 0 1105 15821 625 0 53 6 0 0
+heapLimitMB=1011
+
+## reset-3
+[soak] worker VM rhema-pr-453-worker-qct8 (rhema-pr-453-worker-mig-d5c68f1) e2-small status=RUNNING health=HEALTHY
+[soak] iter 3: cold boot (reset), pg-boss ready at 2026-12-30T06:42:28.052945530Z boot=25402ms
+[soak] iter 3: clean state=provisioning jobLaunch=2162ms admitMint=41ms markers=1
+[soak] verdict: green
+=== e2-small reset 3 vm=rhema-pr-453-worker-qct8 type=e2-small at=2026-12-30T06:43:47Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:42:21.44953396Z
+MemTotal:        2020636 kB
+MemFree:         1121376 kB
+MemAvailable:    1525564 kB
+Cached:           484592 kB
+SwapTotal:             0 kB
+VmHWM:	  216432 kB
+VmRSS:	  195980 kB
+kernelOomLines=0
+uptimeSec=100.12 load=0.47 0.21 0.08 nproc=2
+cpu  1718 0 1099 16257 664 0 56 6 0 0
+heapLimitMB=1011
+
+## pull-1
+[soak] worker VM rhema-pr-453-worker-qct8 (rhema-pr-453-worker-mig-d5c68f1) e2-small status=RUNNING health=HEALTHY
+[soak] iter 1: cold boot (reset), pg-boss ready at 2026-12-30T06:37:15.465895406Z boot=45699ms
+[soak] iter 1: clean state=provisioning jobLaunch=1016ms admitMint=39ms markers=0
+[soak] verdict: green
+=== e2-small pull1 1 vm=rhema-pr-453-worker-qct8 type=e2-small at=2026-12-30T06:38:01Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:37:11.905732545Z
+MemTotal:        2020636 kB
+MemFree:          509888 kB
+MemAvailable:    1457124 kB
+Cached:           977844 kB
+SwapTotal:             0 kB
+VmHWM:	  212952 kB
+VmRSS:	  212952 kB
+kernelOomLines=0
+uptimeSec=89.94 load=0.48 0.23 0.09 nproc=2
+cpu  3076 0 1805 11600 1084 0 74 7 0 0
+heapLimitMB=1011
+
+## recreate-1
+[soak] worker VM rhema-pr-453-worker-qct8 (rhema-pr-453-worker-mig-d5c68f1) e2-small status=RUNNING health=HEALTHY
+[soak] iter 1: cold boot (recreate), pg-boss ready at 2026-12-30T06:45:39.859408871Z boot=95620ms
+[soak] iter 1: clean state=provisioning jobLaunch=929ms admitMint=38ms markers=0
+[soak] verdict: green
+=== e2-small recreate 1 vm=rhema-pr-453-worker-qct8 type=e2-small at=2026-12-30T06:46:29Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:45:36.304458444Z
+MemTotal:        2020636 kB
+MemFree:          514292 kB
+MemAvailable:    1458580 kB
+Cached:           973372 kB
+SwapTotal:             0 kB
+VmHWM:	  221656 kB
+VmRSS:	  193224 kB
+kernelOomLines=0
+uptimeSec=92.62 load=0.80 0.43 0.16 nproc=2
+cpu  3557 0 1729 11778 1070 0 61 4 0 0
+heapLimitMB=1011
+
+## guest memory breakdown, minutes after a launch
+at=2026-12-30T06:43:56Z uptime=105.79
+MemTotal: 1973 MiB
+MemFree: 1087 MiB
+MemAvailable: 1483 MiB
+Buffers: 35 MiB
+Cached: 474 MiB
+Active(file): 198 MiB
+Inactive(file): 310 MiB
+SwapTotal: 0 MiB
+AnonPages: 237 MiB
+Mapped: 265 MiB
+Shmem: 1 MiB
+Slab: 59 MiB
+SReclaimable: 32 MiB
+SUnreclaim: 27 MiB
+KernelStack: 4 MiB
+PageTables: 6 MiB
+/rhema-pr-453-worker anon 137 MiB
+/rhema-pr-453-worker file 57 MiB
+/rhema-pr-453-worker kernel 16 MiB
+/rhema-pr-453-worker slab_reclaimable 12 MiB
+/rhema-pr-453-worker workingset_refault_file 0 MiB
+/rhema-pr-453-worker current 209 MiB peak 228 MiB
+top anon users:
+136 MiB node
+28 MiB dockerd
+15 MiB containerd
+10 MiB google_osconfig
+8 MiB docker
+some avg10=0.00 avg60=0.00 avg300=0.00 total=0
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+workingset_refault_file 0
+pswpin 0
+pswpout 0
+allocstall_dma32 0
+allocstall_normal 0
+oom_kill 0
+disk written since boot MiB: 47

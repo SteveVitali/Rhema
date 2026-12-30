@@ -276,10 +276,10 @@ describe("R8COST.1 cost facts (2026-12-03 audit — budget alert + run-task boot
 });
 
 describe("R8COST.1 worker runtime (ADR-140)", () => {
-  it("every stage carries a runtime + the one E2 VM shape (2 vCPU / 2 GiB — inside the commitment)", () => {
+  it("every stage carries a runtime + the one soaked E2 VM shape (e2-micro, ADR-141)", () => {
     for (const kind of ["dev", "preview", "prod"] as const) {
       expect(["cloud-run", "both", "gce"]).toContain(STAGES[kind].workerRuntime);
-      expect(STAGES[kind].workerVm).toEqual({ machineType: "e2-custom-2-2048", bootDiskSizeGb: 10 });
+      expect(STAGES[kind].workerVm).toEqual({ machineType: "e2-micro", bootDiskSizeGb: 10 });
     }
     // dev + preview stay on Cloud Run unless a preview stack opts in per stack
     expect(STAGES.dev.workerRuntime).toBe("cloud-run");

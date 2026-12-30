@@ -271,20 +271,18 @@ export interface CloudRunPosture {
  *   are multi-instance safe (the Cloud Run worker already scales to `workerMax` = 3), so two
  *   workers side by side is a supported shape, not a split brain. Monitoring stays on Cloud Run.
  * - `"gce"`: only the VM worker — a size-1 zonal MIG of COS VMs running the SAME worker image,
- *   sized so its vCPU lands inside the idle half of the 1-year E2 commitment
- *   (`rhema-e2-usc1-1yr`, ADR-138's "unrecorded commitment") — ≈ $5/mo marginal (on-demand RAM
- *   + disk) until 2027-11-18, then roughly cost-neutral against Cloud Run. Monitoring follows the
- *   VM (`cos_containers` log shape).
+ *   billed on demand (Google cancelled the E2 commitment on 2026-12-10). Its size is `WORKER_VM`
+ *   below, chosen by soak (ADR-141). Monitoring follows the VM (`cos_containers` log shape).
  */
 export type WorkerRuntime = "cloud-run" | "both" | "gce";
 
 /** R8COST.1 — the VM worker's shape (read only when `workerRuntime` is `"both"` or `"gce"`). */
 export interface WorkerVmPosture {
   /**
-   * E2 so the commitment covers its vCPU. `e2-custom-2-2048` = 2 dedicated vCPU (the worker's
-   * cold `@kubernetes/client-node` import is CPU-bound — D-P0.15h-3, the R6SOAK.1/.2 RED soaks)
-   * + 2 GiB (Cloud Run gave it 1 GiB; COS + Docker take ~300 MiB). Memory is the commitment's
-   * binding half, so it is kept at E2's per-vCPU floor-ish rather than a predefined 8 GiB shape.
+   * `e2-micro` = 2 shared vCPU + 1 GiB, the smallest E2 size that passed the ADR-141 soak. The
+   * worker's cold `@kubernetes/client-node` import is CPU-bound (D-P0.15h-3, the R6SOAK.1/.2 RED
+   * soaks on Cloud Run); shared-core E2 bursts through it, and still launches in 18.5 s with the
+   * burst budget spent. The worker, COS and Docker need about 500 MiB. Next size up: `e2-small`.
    */
   readonly machineType: string;
   /** COS boot disk (GiB) — the image pull + logs; COS's minimum is 10. */
@@ -527,8 +525,8 @@ function cloudRunPosture(p: {
   };
 }
 
-/** R8COST.1 (ADR-140) — the one VM worker shape every stage uses. */
-export const WORKER_VM: WorkerVmPosture = { machineType: "e2-custom-2-2048", bootDiskSizeGb: 10 };
+/** R8COST.1 (ADR-140; sized by ADR-141) — the one VM worker shape every stage uses. */
+export const WORKER_VM: WorkerVmPosture = { machineType: "e2-micro", bootDiskSizeGb: 10 };
 
 export const STAGES: Record<StageKind, StageConfig> = {
   dev: {
