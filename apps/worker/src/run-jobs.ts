@@ -200,8 +200,8 @@ export function handleRunReap(deps: WorkerRunDeps): Promise<ReapOutcome[]> {
 
 /**
  * The stranded-run sweep (PRB.14 — D-P0.08-4/D-P0.10-2), run on the same 1-min `run.reap` cron: fails
- * `provisioning` runs past the launch SLO (hold + credential + writer lock released on the terminal edge),
- * re-sends the launch job for `queued` runs whose post-commit send was lost (singleton-keyed — a still-live
+ * `provisioning` runs past the launch SLO (the full failed-run settle: debits refunded, hold + credential +
+ * writer lock released, failed notice queued), re-sends the launch job for `queued` runs whose post-commit send was lost (singleton-keyed — a still-live
  * job dedupes), and re-arms a parked run's unresolved gate expiry (a stranded confirm_cost then cancels and
  * releases its hold). See `stranded-sweep.ts` in @rhema/orchestrator for the scan semantics.
  */

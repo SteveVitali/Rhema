@@ -7,13 +7,11 @@
 
 import { createHash } from "node:crypto";
 import type { WorkflowKey } from "@rhema/contracts";
-import type { OrchestratorDeps } from "./internal-api.js";
-import { applyTransition } from "./transition.js";
+import { failProvisioningRun, type OrchestratorDeps } from "./internal-api.js";
+import { applyTransition, ConcurrentTransitionError } from "./transition.js";
+import type { RunState } from "./state-machine.js";
 import { firstConflict, isWriterWorkflow, lockKeys, HOLDING_STATES, type LockKey } from "./locks.js";
 import { revokeRunCredentials } from "./credentials.js";
-import { reconcileRunSpend } from "./spend.js";
-import { publishCommittedEventHighWater } from "./event-store.js";
-import type { SqlClient } from "./tx.js";
 import type { RunAllowlistData, RunContextData, WebToolPolicyData } from "./resolver.js";
 
 /** GKE Job launch (§12.4 step 4). Live k8s client is the deploy's; this is the seam. */
@@ -73,7 +71,17 @@ export async function admitRun(deps: OrchestratorDeps, args: AdmitArgs): Promise
     const scope = args.projectId ?? args.personaId ?? args.runId;
     await tx.query("select pg_advisory_xact_lock(hashtext($1))", [`admit:${scope}`]);
 
-    const mine = await lockSetOf(tx, args.runId);
+    // Only a `queued` run may be admitted. A redelivered `run.start` / `run.resume` for a run that has since
+    // ended would otherwise re-take the project's writer lock below, before the `queued → provisioning` CAS
+    // refuses it — and a terminal run has no later edge to clear that lock on. Same refusal, one step earlier;
+    // `for update` so a concurrent cancel cannot clear the lock between this read and the acquire.
+    const run = (
+      await tx.query("select state, lock_set from runs where id = $1 for update", [args.runId])
+    ).rows[0] as { state: RunState; lock_set: LockKey[] | null } | undefined;
+    if (run && run.state !== "queued") {
+      throw new ConcurrentTransitionError(args.runId, "queued", "provisioning");
+    }
+    const mine = run?.lock_set ?? [];
 
     // lock-set conflict against every holding run.
     const holding = (
@@ -155,7 +163,8 @@ export type ProvisionResult =
 
 /**
  * Provision a queued run. Admit → transition `queued → provisioning` → mint token + proxy credential/allowlist
- * → launch the GKE Job (≤3 attempts, backoff). A launch that fails 3× ends the run `provisioning → failed`.
+ * → launch the GKE Job (≤3 attempts, backoff). A launch that fails 3× ends the run `provisioning → failed`
+ * with the full failed-run settle, so `launch_failed` leaves the caller nothing to clean up.
  */
 export async function provisionRun(
   deps: OrchestratorDeps,
@@ -242,21 +251,15 @@ export async function provisionRun(
       lastErr = e;
     }
   }
-  // launch failed 3× → provisioning → failed (§12.4). Release the credential.
-  await revokeCredentials(deps, args.runId);
-  await deps.txRunner.run(args.workspaceId, async (tx) => {
-    await applyTransition(tx, deps, {
-      runId: args.runId,
-      from: "provisioning",
-      to: "failed",
-      reason: "infra",
-      fields: { failure: { code: "infra", message: `launch failed ${MAX_LAUNCH_ATTEMPTS}×: ${String(lastErr)}`, retryable: false } },
-    });
-    await reconcileRunSpend(tx, args.runId); // PRB.16b — the terminal settle owns the spend figure
+  // launch failed 3× → provisioning → failed (§12.4), settled in one transaction: refund, release, absorb,
+  // revoke. A no-op when the run is no longer ours to fail — a launch that timed out client-side may still have
+  // created the Job, whose first heartbeat makes the run live (and its credential must survive), and the
+  // stranded sweep or a cancel may have settled it first.
+  await failProvisioningRun(deps, {
+    runId: args.runId,
+    workspaceId: args.workspaceId,
+    failure: { code: "infra", message: `launch failed ${MAX_LAUNCH_ATTEMPTS}×: ${String(lastErr)}`, retryable: false },
   });
-  // REQ-ENG-2 — the launch-failed terminal commit ended the run; republish the committed high-water
-  // so its last batch wakes the SSE tail instead of riding the safety poll.
-  await publishCommittedEventHighWater(deps, args.workspaceId, args.runId);
   return { ok: false, reason: "launch_failed", attempts: MAX_LAUNCH_ATTEMPTS };
 }
 
@@ -370,11 +373,6 @@ export async function revokeCredentials(deps: OrchestratorDeps, runId: string): 
     );
   }
   await deps.systemTxRunner.run("__system__", (tx) => revokeRunCredentials(tx, runId, deps.clock.now()));
-}
-
-async function lockSetOf(tx: SqlClient, runId: string): Promise<LockKey[]> {
-  const res = await tx.query("select lock_set from runs where id = $1", [runId]);
-  return ((res.rows[0] as { lock_set: LockKey[] } | undefined)?.lock_set ?? []) as LockKey[];
 }
 
 async function currentAttempt(deps: OrchestratorDeps, workspaceId: string, runId: string): Promise<number> {
