@@ -62,10 +62,13 @@ gcloud container clusters get-credentials rhema-prod-run-task-gke-c13cb80 --loca
 kubectl get jobs -n runs
 ```
 
-**2. Preview, then apply.** Expect exactly two changes: `rhema-prod-worker-tmpl` replaced (`machineType`,
-and `disks`, which is the newer Container-Optimized OS image) and `rhema-prod-worker-mig` updated.
-Everything else, the egress proxy included, is unchanged (204 resources on 2026-12-30). Stop if the preview
-shows anything more.
+**2. Preview, then apply.** Expect exactly two changes: `rhema-prod-worker-tmpl` replaced and
+`rhema-prod-worker-mig` updated. The template shows `machineType`, and also `disks`, but only for
+`labels` and `resourceManagerTags`, which the provider fills in later. Everything else, the egress proxy
+included, is unchanged (204 resources on 2026-12-30). Stop if the preview shows anything more.
+
+The new VM also boots the current Container-Optimized OS image, which the preview does not show. On
+2026-12-30 that meant `cos-stable-121-18867-757-6` on prod to `…-757-35`, the image the soak ran on.
 
 ```bash
 (cd infra/pulumi && pulumi preview --stack prod)
