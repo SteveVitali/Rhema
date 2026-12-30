@@ -142,7 +142,8 @@ gcloud compute instance-groups managed recreate-instances "$MIG" --project rhema
 - **Without an SSH route, watch disk reads.** A VM short of memory keeps dropping program pages and reading them
   back from disk. Treat more than 1,000 MiB/min of reads for 3 minutes in a row
   (`compute.googleapis.com/instance/disk/read_bytes_count` for the worker VM) as the warning sign, and go back up a
-  size (step 4). The threshold was reported from the 2026-12-30 size change; the soak files don't measure it.
+  size (step 4). The threshold is reported from a single starvation event in the soak: a healthy VM read a median
+  of 64 MiB/min with peaks of about 520, and the starved one read 1,335 to 2,828 for 7 minutes.
 
 ## Rollback
 

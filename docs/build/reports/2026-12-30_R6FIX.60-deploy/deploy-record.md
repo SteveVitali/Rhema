@@ -42,13 +42,14 @@ keep list. The api started first time, without the Secret Manager `CANCELLED` fa
 | Check | Result |
 | --- | --- |
 | Availability during the apply | 116 of 116 `/healthz` probes returned 200 (`availability.txt`). Web first served `c99d5576` at 11:24:27Z, the api at 11:24:44Z. |
-| `check-deploy-provenance` | PASS on `rhema.tools` and `api.rhema.tools`†. The probes above show the same SHA on both. |
+| `check-deploy-provenance` | PASS on `rhema.tools` and `api.rhema.tools` (`provenance.txt`) |
 | Post-apply preview | 206 unchanged (`post-apply-preview.txt`) |
 | Revisions | api `00122-rfv`†, web `00078-qkl`† |
 | Worker VM | `rhema-prod-worker-lfj3`†, `e2-micro`, HEALTHY†; its serial line shows `f81e93b9`† |
 | Error scan, api and web | None† |
-| CDN | `/bff/p/demo~*` invalidated† |
-| Free journeys suite (`paid=false`) | Run 52740540907: in progress when this was written |
+| CDN | `cdn-invalidate-demo.mjs --path '/bff/p/demo~*'` completed at about 11:28Z on `rhema-prod-urlmap-6f2b86e`, host `rhema.tools`† |
+| Free journeys suite (`paid=false`) | Run 52740540907, 11:28:33Z to 11:45:56Z: **57 legs PASS, 0 failed**, 21 skipped, all of them paid steps (`journeys.txt`). Provenance match, $0 spent†. |
+| First real work on the new worker | During that run, one `account.export` was ready and emailed at 11:35:19Z, and `outbox.drain` ran without errors† |
 
 ## Still open
 
@@ -76,5 +77,5 @@ Applied on its own, 10:24:39Z to 10:28:33Z†: 2 changes, 204 unchanged
 `e2-micro`. Google listed the old VM as `e2-highcpu-2`, its name for the same 2 vCPU and 2 GiB.
 
 - Both hourly jobs ran on `ztc2`: 11:05:29Z† and 11:20:19Z†. The :20 job is the one the preview soak never saw.
-- One container start and no errors†. `MemAvailable` was not read: prod has no SSH route to the worker.
+- One container start and no errors†. `MemAvailable` was not read on prod: it has no SSH route to the worker.
 - This release replaced the VM again (`lfj3`), so the 24-hour check runs from 11:27Z.
