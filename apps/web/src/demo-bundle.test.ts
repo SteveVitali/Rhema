@@ -38,6 +38,15 @@ const DEMO_SNAPSHOT_MARKERS: readonly string[] = [
   ".md.json",
 ];
 
+// The one sanctioned hit: the tour's "responses" step links to the artifact page
+// `/a/agents--author--ledgers--v1-response-ledger.md` (`demo-tour.ts`) — a route, not snapshot
+// data. The source spells it `["v1", "response", "ledger.md"].join("-")`, which kept the marker
+// out of the bundle until Rolldown began folding constant joins (Vite 8.3.8). Exempt exactly that
+// route: a complete string literal, in the demo-tour chunk only, at most once (no `g` flag). A
+// second copy, a longer path, or the marker in any other file still fails.
+const TOUR_CHUNK = /^assets\/demo-tour-[\w-]{8}\.js$/;
+const TOUR_ROUTE_LITERAL = /(["'`])\/a\/agents--author--ledgers--v1-response-ledger\.md\1/;
+
 function* walk(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -60,9 +69,11 @@ describe("the snapshot-marker bundle grep (REQ-DWEB-13)", () => {
     expect(files.length).toBeGreaterThan(0);
     const hits: string[] = [];
     for (const f of files) {
-      const text = readFileSync(f, "utf8");
+      const file = f.split("/public/spa/")[1] ?? f;
+      const raw = readFileSync(f, "utf8");
+      const text = TOUR_CHUNK.test(file) ? raw.replace(TOUR_ROUTE_LITERAL, "") : raw;
       for (const m of DEMO_SNAPSHOT_MARKERS) {
-        if (text.includes(m)) hits.push(`${f.split("/public/spa/")[1]}: ${JSON.stringify(m)}`);
+        if (text.includes(m)) hits.push(`${file}: ${JSON.stringify(m)}`);
       }
     }
     expect(hits, `snapshot markers leaked into public/spa:\n${hits.join("\n")}`).toEqual([]);

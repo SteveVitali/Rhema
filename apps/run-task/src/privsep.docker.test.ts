@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { dirname, resolve } from "node:path";
 import { dockerUsable } from "./docker-probe.js";
 
@@ -18,6 +19,22 @@ import { dockerUsable } from "./docker-probe.js";
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const IMAGE = "rhema-run-task:privsep-test";
 
+// Async on purpose: vitest 3 reports "test started" to its main process just before the body runs, and
+// that call times out after 60 s. A synchronous docker build blocks this worker from reading the reply,
+// so the run fails even when every assertion passes. A non-zero exit still rejects: the error message
+// carries stderr, and stdout (where privsep-check prints its FAIL lines) is logged here.
+const execFileAsync = promisify(execFile);
+const run = async (file: string, args: string[], opts: { cwd: string }) => {
+  const p = execFileAsync(file, args, opts);
+  p.child.stdin?.end(); // execFileSync handed the child an empty stdin; execFile leaves the pipe open
+  try {
+    return await p;
+  } catch (e) {
+    console.log((e as { stdout?: string }).stdout ?? "");
+    throw e;
+  }
+};
+
 // Run where Docker is usable AND we are not in the plain unit CI job: locally (no CI env) it always runs;
 // in CI it runs only when the integration job opts in with RHEMA_DOCKER_TESTS=1 (so the unit job is not
 // surprised by a Docker build needing network + CAP_SYS_ADMIN). See DEFERRALS D-P0.06-2.
@@ -30,22 +47,22 @@ const HAVE_DOCKER = ENABLED;
 describe.skipIf(!ENABLED)("run-task PRODUCTION image privilege separation (AC1, AC4, SEC.3)", () => {
   it(
     "denies uid agent the secrets file, isolates the scoped mount namespace, and asserts the distroless shape",
-    () => {
+    async () => {
       // The production Dockerfile — the same artifact the images job builds + the pod runs.
       // R6FIX.2 — the vendored-SDK placeholder is opt-in (the Dockerfile fails closed without
       // it): this leg checks privsep, not the engine, so it explicitly builds the no-SDK image
       // (CI checkouts never carry the gitignored vendor trees).
-      execFileSync(
+      await run(
         "docker",
         ["build", "-f", "apps/run-task/Dockerfile", "--build-arg", "ALLOW_PLACEHOLDER_SDK=1",
          "-t", IMAGE, "."],
-        { cwd: repoRoot, stdio: "pipe" },
+        { cwd: repoRoot },
       );
       // The pod's security posture, mirrored EXACTLY: readOnlyRootFilesystem + tmpfs work dirs +
       // drop-ALL + the four caps the launcher grants — no SETPCAP anywhere (F-SEC3-1, live: the
       // pod's CapBnd is exactly the add list; the first prod pod proved CAPBSET_DROP EPERMs, so
       // neither the ENTRYPOINT nor this check narrows the bounding set at all).
-      const out = execFileSync(
+      const { stdout: out } = await run(
         "docker",
         [
           "run", "--rm",
@@ -62,8 +79,8 @@ describe.skipIf(!ENABLED)("run-task PRODUCTION image privilege separation (AC1, 
           "--entrypoint", "/nodejs/bin/node",
           IMAGE, "/app/dist/privsep-check.js",
         ],
-        { cwd: repoRoot, stdio: "pipe" },
-      ).toString();
+        { cwd: repoRoot },
+      );
       // Surface privsep-check's PASS/SKIP lines in the CI log so which legs ran is auditable.
       console.log(out);
 
@@ -111,7 +128,7 @@ describe.skipIf(!ENABLED)("run-task PRODUCTION image privilege separation (AC1, 
       // posture as the check run — this leg is what caught the F-SEC3-1 bounding-set EPERM class.
       let entrypointOut = "";
       try {
-        entrypointOut = execFileSync(
+        ({ stdout: entrypointOut } = await run(
           "docker",
           [
             "run", "--rm",
@@ -122,10 +139,10 @@ describe.skipIf(!ENABLED)("run-task PRODUCTION image privilege separation (AC1, 
             "--cap-add", "SYS_CHROOT",
             IMAGE,
           ],
-          { cwd: repoRoot, stdio: "pipe" },
-        ).toString();
+          { cwd: repoRoot },
+        ));
       } catch (e) {
-        entrypointOut = `${(e as { stdout?: Buffer }).stdout ?? ""}${(e as { stderr?: Buffer }).stderr ?? ""}`;
+        entrypointOut = `${(e as { stdout?: string }).stdout ?? ""}${(e as { stderr?: string }).stderr ?? ""}`;
       }
       expect(entrypointOut).toContain("[harness] identity uid=10001");
     },

@@ -19,6 +19,10 @@ import {
 import { registerRunKinds, readFacts } from "./replay.js";
 import { ENVELOPE_BYTES, type EssayIndex, type SnapshotFile } from "./model.js";
 
+// CPU-bound on the real corpus: up to 5.2 s on a slow CI runner. vitest 3 also applies the 5 s default
+// to synchronous work (vitest 2 did not), so the slow test states its own limit.
+const CPU_BOUND_MS = 30_000;
+
 // REQ-DOPS-4 + S-6/S-8/S-11/S-12 (real half) — the 218/218a projector + contract/drift harness,
 // unchanged, over the four REAL projects (219_R7DATA.1, post-HUMAN-H14). Input: the committed
 // real `corpus/<slug>/` + `overrides/<slug>/convert-overrides.json`; conversion runs through the
@@ -277,7 +281,7 @@ describe("real snapshots: S-6/S-8 project-scoped checks", () => {
     expect(m2, "M2 linked").toBeTruthy();
     expect(m2!.hunks.length).toBeGreaterThan(0);
     expect(view.unlinked.hunks.length).toBeGreaterThan(0);
-  });
+  }, CPU_BOUND_MS);
 
   it("GM v2's converted claim ledger satisfies assertShowcaseFixture on real data (S-6)", async () => {
     const { assertShowcaseFixture } = await import("@rhema/contracts");

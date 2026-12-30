@@ -3,6 +3,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createOrchestratorTestDb } from "./testing/index.js";
 
+// The body builds an in-process Postgres: up to 4.2 s on a slow CI runner, close to the 5 s default that
+// vitest 3 also applies to synchronous work (vitest 2 did not), so the slow test states its own limit.
+const CPU_BOUND_MS = 30_000;
+
 // HOT.1 — the SQL-prepare class guard for notifications.ts. The digest bug (`r.finished_at` — a column
 // that never existed) compiled, typechecked, and unit-passed for months because nothing PREPARE'd the
 // literals. This guard extracts every literal SQL passed to `.query(` in notifications.ts and PREPAREs
@@ -72,5 +76,5 @@ describe("notifications.ts SQL literals — prepare class guard (HOT.1)", () => 
     } finally {
       await db.close();
     }
-  });
+  }, CPU_BOUND_MS);
 });
