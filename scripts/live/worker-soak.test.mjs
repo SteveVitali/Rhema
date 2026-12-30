@@ -17,6 +17,8 @@ import {
   workerLogFilter,
   logLines,
   workerMigName,
+  firstMarkerAt,
+  GCE_READY_MARKER,
 } from "./worker-soak.mjs";
 
 const ARGS = ["--stack", "pr-7", "--iterations", "3"];
@@ -223,5 +225,59 @@ describe("R8COST.1 — --runtime gce aims the soak at the VM worker (ADR-140)", 
     const two = JSON.stringify([{ name: "rhema-pr-7-worker-mig-a1" }, { name: "rhema-pr-7-worker-mig-b2" }]);
     expect(workerMigName(two, "pr-7")).toBeNull();
     expect(workerMigName("not json", "pr-7")).toBeNull();
+  });
+
+  it("--cold-boot defaults to reset, refuses an unknown mode, and recreate/none need the VM runtime", () => {
+    expect(parseArgs(ARGS).coldBoot).toBe("reset");
+    expect(parseArgs([...ARGS, "--runtime", "gce", "--cold-boot", "recreate"]).coldBoot).toBe("recreate");
+    expect(() => parseArgs([...ARGS, "--runtime", "gce", "--cold-boot", "warm"])).toThrow(/--cold-boot must be one of/);
+    expect(() => parseArgs([...ARGS, "--cold-boot", "recreate"])).toThrow(/needs --runtime gce/);
+  });
+
+  it("reads the ready time from the marker's own entry — earliest wins, absent is null", () => {
+    const line = (timestamp, message) => ({ timestamp, jsonPayload: { message } });
+    const entries = [
+      line("2026-12-30T00:02:00Z", `${GCE_READY_MARKER}; creating queues\n`),
+      line("2026-12-30T00:01:00Z", `${GCE_READY_MARKER}; creating queues\n`),
+      line("2026-12-30T00:00:00Z", "[worker] startup: health server listening"),
+    ];
+    expect(firstMarkerAt(entries, "gce", GCE_READY_MARKER)).toBe("2026-12-30T00:01:00Z");
+    expect(firstMarkerAt(entries.slice(2), "gce", GCE_READY_MARKER)).toBeNull();
+  });
+
+  it("recreate: waits for the NEW instance, measures boot from its log line, and aims the log read at it", async () => {
+    process.env.RHEMA_SOAK_DATABASE_URL = "postgres://x";
+    const calls = [];
+    let lists = 0;
+    const reply = (v) => ({ status: 0, stdout: JSON.stringify(v) });
+    const g = (a) => {
+      calls.push(a.join(" "));
+      if (a.includes("recreate-instances")) return reply([]);
+      if (a.includes("list-instances")) return reply([{ instance: "zones/z/instances/rhema-pr-7-worker-aa" }]);
+      if (a[0] === "compute" && a.includes("list")) return reply([{ name: "rhema-pr-7-worker-mig-a1" }]);
+      // the old VM (id 1) still answers the first describe after the recreate call
+      if (a.includes("describe")) return reply({ id: ++lists > 1 ? "2" : "1", machineType: "x/e2-small", status: "RUNNING" });
+      if (a[0] === "logging") {
+        return reply([{ timestamp: new Date(Date.now() + 40_000).toISOString(), jsonPayload: { message: GCE_READY_MARKER } }]);
+      }
+      throw new Error(`unexpected gcloud ${a.join(" ")}`);
+    };
+    const res = await soak(
+      { ...parseArgs(["--stack", "pr-7", "--iterations", "1", "--runtime", "gce", "--cold-boot", "recreate"]) },
+      {
+        ...io0,
+        ...fakeInfra(),
+        gcloud: g,
+        workerTarget: { mig: "rhema-pr-7-worker-mig-a1", instance: "rhema-pr-7-worker-aa", zone: "us-central1-a", instanceId: "1" },
+      },
+    );
+    delete process.env.RHEMA_SOAK_DATABASE_URL;
+    expect(res.verdict).toBe("green");
+    expect(res.records[0].machineType).toBe("e2-small");
+    expect(res.records[0].bootMs).toBeGreaterThan(30_000);
+    expect(lists).toBe(2);
+    const logReads = calls.filter((c) => c.startsWith("logging"));
+    expect(logReads.length).toBeGreaterThan(0);
+    expect(logReads.every((c) => c.includes('instance_id="2"'))).toBe(true);
   });
 });
