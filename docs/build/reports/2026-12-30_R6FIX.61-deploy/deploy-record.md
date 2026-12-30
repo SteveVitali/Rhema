@@ -59,7 +59,7 @@ keep list. It started after the 22:20Z auto-reload job, with no jobs in the run-
   (`D-R8COST.2-1`).
 
 - **The ws update is not in this release.** R6FIX.62, in the same PR as this record, moves the source from ws 8.23.1 to
-  8.23.2. It reaches prod only with a later image build and deploy, which must include collab (`D-R6FIX.62-1`).
+  8.23.4. It reaches prod only with a later image build and deploy, which must include collab (`D-R6FIX.62-1`).
 
 ## Rollback
 
