@@ -119,4 +119,22 @@ describe("handleParkedSweep — the run.sweep_parked cron handler (REQ-SPEC-24.4
     expect(result).toEqual({ swept: 0, runIds: [] });
     expect(((await db.client.query("select state from runs where id = 'run_fresh'", [])).rows[0] as { state: string }).state).toBe("awaiting_consent");
   });
+
+  it("a gate approved right after the scan keeps the run live with its hold (R6FIX.61)", async () => {
+    await seedHeldRun("run_approved", "waiting_gate");
+    await inTx((tx) =>
+      tx.query("update runs set parked_until = $2 where id = $1", ["run_approved", new Date(NOW.getTime() - 1000)]),
+    );
+    const held = (await readBalances(db, BA)).included;
+    const systemExec: SqlClient = {
+      query: async (sql, params) => {
+        const scan = await deps.systemExec.query(sql, params);
+        await inTx((tx) => tx.query("update runs set state = 'queued' where id = 'run_approved'"));
+        return scan;
+      },
+    };
+    expect(await handleParkedSweep({ ...deps, systemExec })).toEqual({ swept: 0, runIds: [] });
+    expect(((await db.client.query("select state from runs where id = 'run_approved'", [])).rows[0] as { state: string }).state).toBe("queued");
+    expect((await readBalances(db, BA)).included).toEqual(held);
+  });
 });

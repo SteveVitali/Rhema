@@ -55,7 +55,8 @@ export interface ParkedSweepResult {
 /**
  * Auto-cancel every parked run whose 30-day park has elapsed, releasing its hold in the SAME transaction as the
  * cancel so a swept run never leaks a reservation (REQ-SPEC-24.4; the writer lock is cleared by the terminal
- * transition, P0.08). Idempotent: `release` is a no-op when the hold is already gone.
+ * transition, P0.08). A run that is no longer in its expired park when its transaction opens is skipped whole.
+ * Idempotent: `release` is a no-op when the hold is already gone.
  */
 export async function sweepExpiredParkedRuns(
   exec: SqlClient,
@@ -65,7 +66,18 @@ export async function sweepExpiredParkedRuns(
   const expired = await findExpiredParkedRuns(exec, now);
   const runIds: string[] = [];
   for (const ref of expired) {
+    let swept = false;
     await deps.runTx(ref.workspaceId, async (tx) => {
+      // The scan is not a lock: the run may have left its park since (a gate approved, or approved and already
+      // parked again with a new deadline). Such a run is live, so it keeps its state AND its hold; releasing the
+      // hold would also use up the run's one `release:<run>` key.
+      const parked = await tx.query(
+        `select 1 from runs
+          where id = $1 and state in ('waiting_gate', 'awaiting_consent') and parked_until < $2
+          for update`,
+        [ref.runId, now],
+      );
+      if (parked.rows.length === 0) return;
       await deps.cancel(tx, ref);
       if (ref.holdLedgerId) {
         await deps.ledger.release(tx, {
@@ -76,8 +88,9 @@ export async function sweepExpiredParkedRuns(
           idempotencyKey: `release:${ref.runId}`,
         });
       }
+      swept = true;
     });
-    runIds.push(ref.runId);
+    if (swept) runIds.push(ref.runId);
   }
   return { swept: runIds.length, runIds };
 }

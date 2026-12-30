@@ -53,7 +53,8 @@
   artifact; run gitleaks on the staged diff before every records commit. The golden
   re-run (`docs/ops/golden-rerun-rule.md`) fires after every
   protocol-affecting deploy — the four-fixture cohort, $100 measured hard cap, never trimmed
-  silently. The deploy-neutral provenance allowlist is `scripts/deploy-neutral-paths.txt`
+  silently. Suspended 2026-12-30 by operator ruling (no more paid quality tests); see the dated note
+  in that file. The deploy-neutral provenance allowlist is `scripts/deploy-neutral-paths.txt`
   (`docs/` + `.gitleaks.toml` only): a trailing deployed SHA passes only as a git ancestor with
   an all-neutral diff. Preview hygiene stays the owned `pr-<n>` lifecycle
   (destroy → orphan check → rm). Cohort reads stay organic-only — `is_test` workspaces and
