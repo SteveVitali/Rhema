@@ -1,0 +1,16 @@
+# pulumi up --stack prod for the e2-micro worker VM, started 2026-12-30T10:24:39Z
+# Trimmed: stack outputs, addresses and console links removed.
+Updating (prod)
+ ++ gcp:compute:InstanceTemplate rhema-prod-worker-tmpl creating replacement (0s) [diff: ~disks,machineType]
+ ++ gcp:compute:InstanceTemplate rhema-prod-worker-tmpl created replacement (12s) [diff: ~disks,machineType]
+ +- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl replacing (0s) [diff: ~disks,machineType]
+ +- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl replaced (0.00s) [diff: ~disks,machineType]
+ ~  gcp:compute:InstanceGroupManager rhema-prod-worker-mig updating (0s) [diff: ~versions]
+ ~  gcp:compute:InstanceGroupManager rhema-prod-worker-mig updated (198s) [diff: ~versions]
+ -- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl deleting original (0s) [diff: ~disks,machineType]
+ -- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl deleted original (11s) [diff: ~disks,machineType]
+Resources:
+    ~ 1 updated
+    +-1 replaced
+    2 changes. 204 unchanged
+Duration: 3m52s

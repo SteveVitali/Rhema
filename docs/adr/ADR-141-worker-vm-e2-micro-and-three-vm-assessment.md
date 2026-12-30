@@ -123,3 +123,8 @@ protects customer data and the provider key.
 - A run launch from the VM takes more than 30 s, or logs a launcher timeout.
 - `account.export` starts handling accounts of more than about 100 MB.
 - The operator rules on option A or B in the assessment above.
+
+## Dated note — 2026-12-30 (applied on prod)
+
+The `e2-micro` worker VM went live at 10:28:33Z, and both hourly jobs ran on it. The R6FIX.60 release replaced the
+VM at 11:27Z, so the 24-hour check runs from there. `D-R8COST.2-1` stays open until that check is done.

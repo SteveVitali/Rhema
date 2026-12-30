@@ -1,0 +1,3 @@
+PASS  https://rhema.tools  deployed=c99d557637dbabf12526575f93bd5ed755c6b708  expected=c99d557637dbabf12526575f93bd5ed755c6b708
+PASS  https://api.rhema.tools  deployed=c99d557637dbabf12526575f93bd5ed755c6b708  expected=c99d557637dbabf12526575f93bd5ed755c6b708
+provenance OK — every observed service deploys c99d557637dbabf12526575f93bd5ed755c6b708
