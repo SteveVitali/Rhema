@@ -1,0 +1,11 @@
+# Demo CDN cache clear after the e1e0b084 web deploy (scripts/live/cdn-invalidate-demo.mjs --path '/bff/p/demo~*').
+# Copied from the release session's log. Only the last 3-4 lines of each run were kept, cut at 200-220 characters.
+
+# output received 2026-12-30T22:25:12.028Z
+cdn-dry: [cdn-invalidate-demo] DRY-RUN — would execute: gcloud compute url-maps invalidate-cdn-cache rhema-prod-urlmap-6f2b86e --path /bff/p/demo~* --project rhema-507501 --host rhema.tools
+
+# output received 2026-12-30T22:25:33.581Z
+cdn: [cdn-invalidate-demo] executing: gcloud compute url-maps invalidate-cdn-cache rhema-prod-urlmap-6f2b86e --path /bff/p/demo~* --project rhema-507501 --host rhema.tools
+cdn: Completed invalidation for [https://www.googleapis.com/compute/v1/projects/rhema-507501/global/urlMaps/rhema-prod-urlmap-6f2b86e].
+cdn: [cdn-invalidate-demo] invalidation submitted for '/bff/p/demo~*' on url-map 'rhema-prod-urlmap-6f2b86e' host 'rhema.tools' — the operation is eventually consistent (Cloud CDN polls propagation per edg
+cdn-done:2026-12-30T22:25:30Z

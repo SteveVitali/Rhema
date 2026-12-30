@@ -47,8 +47,8 @@ keep list. It started after the 22:20Z auto-reload job, with no jobs in the run-
 | Revisions | api `00123-ksg`†, web `00079-kdw`† |
 | Worker VM | `rhema-prod-worker-pg98`†, id `6773920713177316629`†, `e2-micro`† |
 | Error scan, api and web | None† |
-| CDN | **Not confirmed.** `infra/AGENTS.md` asks for the scoped demo invalidation after every web deploy; neither the report nor the evidence files mention it. |
-| Free journeys suite (`paid=false`) | **Pending** when this was written: the run had started and had no result yet†. |
+| CDN | `cdn-invalidate-demo.mjs --path '/bff/p/demo~*'` completed at 22:25:30Z on `rhema-prod-urlmap-6f2b86e`, host `rhema.tools`, after a matching dry run (`cdn.txt`) |
+| Free journeys suite (`paid=false`) | Run 52852678071, 22:25:27Z to 22:43:12Z: **57 legs PASS, 0 failed**, 21 skipped, all of them paid steps; provenance match, $0 spent (`journeys.txt`) |
 
 ## Still open
 
@@ -57,6 +57,9 @@ keep list. It started after the 22:20Z auto-reload job, with no jobs in the run-
 - **The `deployments` row is not written** (`D-R6FIX.61-1`), like the one for `c99d5576` (`D-R6FIX.60-3`).
 - **The worker VM's 24-hour check restarts,** because this release replaced the VM. Due about 2026-12-31T22:25Z
   (`D-R8COST.2-1`).
+
+- **The ws update is not in this release.** R6FIX.62, in the same PR as this record, moves the source from ws 8.23.1 to
+  8.23.2. It reaches prod only with a later image build and deploy, which must include collab (`D-R6FIX.62-1`).
 
 ## Rollback
 
