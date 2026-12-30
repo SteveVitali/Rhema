@@ -6,6 +6,13 @@
 > verbatim: REQ-ENG-3 fixes and REQ-SEC-3 (security) fixes. This is a rerun rule, not a recurring
 > cadence — the nightly schedule was declined (GD-R5OPS.1-1) and stays declined.
 
+> **2026-12-30 — operator ruling: no more paid quality tests.** The operator, at 09:48:05Z: "no more
+> paid quality tests, you can deploy without them though." Until the operator says otherwise, a
+> protocol-affecting deploy goes ahead **without** the golden re-run described on this page. Its deploy
+> record still classifies the deploy, says the re-run was skipped on this ruling, and claims no golden
+> validation. The text above and below is kept as written, as the procedure to follow if the operator
+> brings the re-run back.
+
 ## What counts as protocol-affecting
 
 A deploy is protocol-affecting when it can change what a golden Review produces: protocol seeds,
