@@ -1,0 +1,24 @@
+# e2-micro — 1 s memory samples, one cold boot with a full image pull (MiB)
+94 samples, uptime 11-106s, MemTotal 967, swap 0.0
+LOWEST MemAvailable 429 (44%) at 35s: free 63 cached 481 anon 206 slab-unreclaimable 29
+max anon 251 | min free 59 | max cached 643
+PSI memory: max avg10 some 0.57 full 0.42; stall total some 283 ms full 237 ms; oom_kill 0
+   11s avail  521 free  135 cached  555 anon  140
+   17s avail  550 free   70 cached  634 anon  112
+   22s avail  528 free   60 cached  599 anon  120
+   27s avail  515 free   94 cached  535 anon  117
+   32s avail  430 free   65 cached  481 anon  204
+   37s avail  429 free   63 cached  481 anon  206
+   42s avail  431 free   62 cached  484 anon  199
+   47s avail  431 free   62 cached  483 anon  199
+   52s avail  432 free   62 cached  484 anon  200
+   57s avail  432 free   62 cached  484 anon  199
+   62s avail  432 free   62 cached  484 anon  199
+   67s avail  504 free   62 cached  484 anon  199
+   72s avail  506 free   59 cached  488 anon  200
+   77s avail  507 free   59 cached  488 anon  200
+   82s avail  512 free   65 cached  487 anon  200
+   88s avail  467 free   62 cached  448 anon  247
+   93s avail  466 free   60 cached  448 anon  248
+   98s avail  465 free   71 cached  437 anon  250
+  103s avail  473 free   94 cached  420 anon  239

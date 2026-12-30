@@ -1,0 +1,282 @@
+# e2-micro — raw soak output, preview pr-453, 2026-12-30 (driver lines, then the VM snapshot, per run)
+
+## reset-1
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 1: cold boot (reset), pg-boss ready at 2026-12-30T05:44:07.131665086Z boot=22734ms
+[soak] iter 1: clean state=provisioning jobLaunch=1574ms admitMint=37ms markers=1
+[soak] verdict: green
+=== e2-micro reset 1 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T05:45:28Z
+restarts=0 oomKilled=false running=true started=2026-12-30T05:44:01.278549679Z
+MemTotal:         989980 kB
+MemFree:          114376 kB
+MemAvailable:     509884 kB
+Cached:           471420 kB
+SwapTotal:             0 kB
+VmHWM:	  202768 kB
+VmRSS:	  189776 kB
+kernelOomLines=0
+uptimeSec=101.47 load=0.26 0.13 0.05 nproc=2
+cpu  1205 0 871 17265 635 0 59 6 0 0
+heapLimitMB=496
+
+## reset-2
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 2: cold boot (reset), pg-boss ready at 2026-12-30T05:46:06.237193768Z boot=21952ms
+[soak] iter 2: clean state=provisioning jobLaunch=1675ms admitMint=39ms markers=0
+[soak] verdict: green
+=== e2-micro reset 2 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T05:47:19Z
+restarts=0 oomKilled=false running=true started=2026-12-30T05:46:00.485908896Z
+MemTotal:         989980 kB
+MemFree:          109792 kB
+MemAvailable:     509752 kB
+Cached:           476908 kB
+SwapTotal:             0 kB
+VmHWM:	  204756 kB
+VmRSS:	  192480 kB
+kernelOomLines=0
+uptimeSec=90.88 load=0.25 0.10 0.04 nproc=2
+cpu  1317 0 863 15150 566 0 57 4 0 0
+heapLimitMB=496
+
+## reset-3
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 3: cold boot (reset), pg-boss ready at 2026-12-30T05:47:51.722194346Z boot=21518ms
+[soak] iter 3: clean state=provisioning jobLaunch=1696ms admitMint=39ms markers=0
+[soak] verdict: green
+=== e2-micro reset 3 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T05:49:18Z
+restarts=0 oomKilled=false running=true started=2026-12-30T05:47:45.597798906Z
+MemTotal:         989980 kB
+MemFree:          108840 kB
+MemAvailable:     512108 kB
+Cached:           478496 kB
+SwapTotal:             0 kB
+VmHWM:	  205012 kB
+VmRSS:	  194832 kB
+kernelOomLines=0
+uptimeSec=108.13 load=0.14 0.10 0.04 nproc=2
+cpu  1341 0 872 18469 626 0 56 6 0 0
+heapLimitMB=496
+
+## pull-1
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 1: cold boot (reset), pg-boss ready at 2026-12-30T06:00:28.988447819Z boot=38747ms
+[soak] iter 1: clean state=provisioning jobLaunch=1905ms admitMint=37ms markers=0
+[soak] verdict: green
+=== e2-micro pull1 1 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T06:01:30Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:00:23.692998045Z
+MemTotal:         989980 kB
+MemFree:           71664 kB
+MemAvailable:     464388 kB
+Cached:           435556 kB
+SwapTotal:             0 kB
+VmHWM:	  207436 kB
+VmRSS:	  207436 kB
+kernelOomLines=0
+uptimeSec=98.93 load=0.75 0.32 0.12 nproc=2
+cpu  2044 0 1762 14226 1234 0 94 7 0 0
+heapLimitMB=496
+
+## recreate-1
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 1: cold boot (recreate), pg-boss ready at 2026-12-30T06:25:28.235596428Z boot=198463ms
+[soak] iter 1: clean state=provisioning jobLaunch=1638ms admitMint=45ms markers=0
+[soak] verdict: green
+=== e2-micro recreate 1 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T06:26:28Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:25:18.229265732Z
+MemTotal:         989976 kB
+MemFree:           71640 kB
+MemAvailable:     483824 kB
+Cached:           449556 kB
+SwapTotal:             0 kB
+VmHWM:	  200384 kB
+VmRSS:	  190316 kB
+kernelOomLines=0
+uptimeSec=106.02 load=0.48 0.30 0.11 nproc=2
+cpu  2118 0 1657 14913 1126 0 100 13 0 0
+heapLimitMB=496
+
+## recreate-2
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 2: cold boot (recreate), pg-boss ready at 2026-12-30T06:28:30.257876029Z boot=102537ms
+[soak] iter 2: clean state=provisioning jobLaunch=2051ms admitMint=42ms markers=1
+[soak] verdict: green
+=== e2-micro recreate 2 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T06:29:38Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:28:21.366264809Z
+MemTotal:         989976 kB
+MemFree:           70492 kB
+MemAvailable:     475060 kB
+Cached:           443808 kB
+SwapTotal:             0 kB
+VmHWM:	  202836 kB
+VmRSS:	  190852 kB
+kernelOomLines=0
+uptimeSec=110.31 load=1.05 0.48 0.18 nproc=2
+cpu  2148 0 1725 15572 1383 0 103 17 0 0
+heapLimitMB=496
+
+## recreate-3
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 3: cold boot (recreate), pg-boss ready at 2026-12-30T06:31:52.627059117Z boot=122752ms
+[soak] iter 3: clean state=provisioning jobLaunch=2437ms admitMint=55ms markers=0
+[soak] verdict: green
+=== e2-micro recreate 3 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T06:32:33Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:31:22.896145524Z
+MemTotal:         989980 kB
+MemFree:           63736 kB
+MemAvailable:     474952 kB
+Cached:           449440 kB
+SwapTotal:             0 kB
+VmHWM:	  199456 kB
+VmRSS:	  189740 kB
+kernelOomLines=0
+uptimeSec=115.97 load=0.67 0.40 0.16 nproc=2
+cpu  2251 0 1833 13452 1780 0 120 23 0 0
+heapLimitMB=496
+
+## drained-1
+active
+active
+burn started 2026-12-30T06:02:23Z
+container restarted at 2026-12-30T06:10:23Z, burners still running
+ready at 2026-12-30T06:11:42.720640562Z
+launch measured by 2026-12-30T06:12:31Z
+active
+active
+burner 1 (loops per 10 s):
+1690660 247140 258750 239640 255970 254970 249860 254000 256220 257180 244680 249650 257020 255020 255870 250090 246840 255660 250930 251250 257670 261120 257400 259270 256110 250450 261290 259330 257020 255560 250850 251770 258390 202040 246700 243370 231420 251710 254470 247320 244200 258400 257530 259230 260420 251840 247800 257230 221060 227250 150940 174710 172260 159820 138320 162260 191470 246320 215820 191140 187440
+burner 2 (loops per 10 s):
+1694280 248010 253910 250170 259450 257090 251260 258650 253950 253540 247640 267060 248340 260080 257140 251950 261020 255130 258370 254410 255420 254120 250460 254570 256400 263610 253950 255540 262800 262210 258890 262570 250980 208200 246270 260310 247050 264320 254440 255760 260700 253330 249130 254430 254050 256190 252810 251280 205370 225390 134430 172040 119140 138720 152520 146500 203310 235750 193830 168510 200370
+steal ticks per 10 s:
+0 0 0 1 0 0 0 1 0 0 0 0 1 0 0 1 0 0 1 0 0 0 1 0 0 0 0 0 1 0 0 0 1 0 0 1 0 0 0 0 1 0 0 0 1 0 0 0 0 1 0 0 0 1 0 0 0 0 1 0
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 1: cold boot (none), pg-boss ready at 2026-12-30T06:12:07.340Z boot=—ms
+[soak] iter 1: clean state=provisioning jobLaunch=18496ms admitMint=480ms markers=1
+[soak] verdict: green
+=== e2-micro drained 1 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T06:12:39Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:10:47.219291263Z
+MemTotal:         989980 kB
+MemFree:          179568 kB
+MemAvailable:     489280 kB
+Cached:           339644 kB
+SwapTotal:             0 kB
+VmHWM:	  203000 kB
+VmRSS:	  193276 kB
+kernelOomLines=0
+uptimeSec=767.74 load=3.07 3.27 1.87 nproc=2
+cpu  17557 0 3116 24595 1491 0 379 24 0 0
+heapLimitMB=496
+
+## ballast-200
+ballast running=true oom=false
+MemAvailable:     291656 kB
+restarted 2026-12-30T06:13:36Z
+ready at 2026-12-30T06:13:52.939965504Z
+ballast running=true oom=false
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 1: cold boot (none), pg-boss ready at 2026-12-30T06:14:26.555Z boot=—ms
+[soak] iter 1: clean state=provisioning jobLaunch=968ms admitMint=42ms markers=1
+[soak] verdict: green
+=== e2-micro ballast-200 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T06:14:35Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:13:49.187794707Z
+MemTotal:         989980 kB
+MemFree:           70236 kB
+MemAvailable:     288832 kB
+Cached:           280316 kB
+SwapTotal:             0 kB
+VmHWM:	  199984 kB
+VmRSS:	  189040 kB
+kernelOomLines=0
+uptimeSec=882.82 load=0.81 2.34 1.69 nproc=2
+cpu  18242 0 3437 46083 1864 0 425 27 0 0
+heapLimitMB=496
+
+## ballast-400
+ballast running=true oom=false
+MemAvailable:      83768 kB
+restarted 2026-12-30T06:15:56Z
+ready at 2026-12-30T06:16:16.254153531Z
+ballast running=true oom=false
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 1: cold boot (none), pg-boss ready at 2026-12-30T06:16:34.519Z boot=—ms
+[soak] iter 1: clean state=provisioning jobLaunch=2167ms admitMint=46ms markers=1
+[soak] verdict: green
+=== e2-micro ballast-400 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T06:16:43Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:16:09.019376933Z
+MemTotal:         989980 kB
+MemFree:           65204 kB
+MemAvailable:      83860 kB
+Cached:           125088 kB
+SwapTotal:             0 kB
+VmHWM:	  178844 kB
+VmRSS:	  162140 kB
+kernelOomLines=0
+uptimeSec=1011.66 load=0.29 1.55 1.48 nproc=2
+cpu  19079 0 4005 69268 2813 0 496 32 0 0
+heapLimitMB=496
+
+## ballast-500
+ballast running=true oom=false
+MemAvailable:      18956 kB
+restarted 2026-12-30T06:17:06Z
+ready at 2026-12-30T06:17:29.619691300Z
+[soak] worker VM rhema-pr-453-worker-rqb6 (rhema-pr-453-worker-mig-d5c68f1) e2-micro status=RUNNING health=HEALTHY
+[soak] iter 1: cold boot (none), pg-boss ready at 2026-12-30T06:17:46.492Z boot=—ms
+[soak] iter 1: clean state=provisioning jobLaunch=2087ms admitMint=37ms markers=0
+[soak] verdict: green
+=== e2-micro ballast-500 vm=rhema-pr-453-worker-rqb6 type=e2-micro at=2026-12-30T06:17:54Z
+restarts=0 oomKilled=false running=true started=2026-12-30T06:17:21.945360092Z
+MemTotal:         989980 kB
+MemFree:           73160 kB
+MemAvailable:      27000 kB
+Cached:            38476 kB
+SwapTotal:             0 kB
+VmHWM:	  172012 kB
+VmRSS:	  144784 kB
+kernelOomLines=0
+uptimeSec=1191.25 load=22.16 9.19 4.25 nproc=2
+cpu  19894 0 7304 79833 6609 0 727 38 0 0
+some avg10=53.51 avg60=43.22 avg300=16.24 total=61160832
+full avg10=22.69 avg60=20.31 avg300=7.82 total=30261465
+workingset_refault_file 1184102
+allocstall_dma32 0
+allocstall_normal 14
+oom_kill 0
+
+## guest memory breakdown, minutes after a launch
+at=2026-12-30T06:01:43Z uptime=106.99
+MemTotal: 967 MiB
+MemFree: 88 MiB
+MemAvailable: 467 MiB
+Buffers: 45 MiB
+Cached: 421 MiB
+Active(file): 266 MiB
+Inactive(file): 199 MiB
+SwapTotal: 0 MiB
+AnonPages: 245 MiB
+Mapped: 237 MiB
+Shmem: 1 MiB
+Slab: 108 MiB
+SReclaimable: 78 MiB
+SUnreclaim: 29 MiB
+KernelStack: 4 MiB
+PageTables: 6 MiB
+/rhema-pr-453-worker anon 136 MiB
+/rhema-pr-453-worker file 88 MiB
+/rhema-pr-453-worker kernel 9 MiB
+/rhema-pr-453-worker slab_reclaimable 5 MiB
+/rhema-pr-453-worker workingset_refault_file 0 MiB
+/rhema-pr-453-worker current 232 MiB peak 251 MiB
+top anon users:
+135 MiB node
+35 MiB dockerd
+15 MiB containerd
+10 MiB google_osconfig
+some avg10=0.12 avg60=0.09 avg300=0.03 total=283661
+full avg10=0.00 avg60=0.02 avg300=0.00 total=237422
+workingset_refault_file 48055
+pswpin 0
+pswpout 0
+allocstall_dma32 0
+allocstall_normal 0
+oom_kill 0
+disk written since boot MiB: 891

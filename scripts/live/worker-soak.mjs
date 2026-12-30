@@ -59,6 +59,15 @@ const REVISION_WAIT_MS = 300_000;
  * worker's own `pg-boss started` boot line, and its log stream is `cos_containers`.
  */
 export const WORKER_RUNTIMES = ["cloud-run", "gce"];
+/**
+ * How a gce iteration gets its cold process (`--cold-boot`):
+ *   reset    — `instances reset`: a fresh boot on the SAME disk (the image is already pulled).
+ *   recreate — the MIG replaces the VM: new disk, full image pull. What a prod template roll or an
+ *              autoheal does, and the harder boot on a shared-core shape.
+ *   none     — no boot; the operator already made the process cold (the burst-exhausted arm
+ *              restarts the container after draining the shared-core CPU credit).
+ */
+export const COLD_BOOTS = ["reset", "recreate", "none"];
 /** The worker boot line that means pg-boss is consuming (apps/worker/src/main.ts). */
 export const GCE_READY_MARKER = "[worker] startup: pg-boss started";
 
@@ -76,6 +85,7 @@ export function parseArgs(argv) {
     fixturePrefix: "r6soak",
     from: 1,
     runtime: "cloud-run",
+    coldBoot: "reset",
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -91,6 +101,7 @@ export function parseArgs(argv) {
     else if (a === "--fixture-prefix") args.fixturePrefix = next();
     else if (a === "--dry-run") args.dryRun = true;
     else if (a === "--runtime") args.runtime = next();
+    else if (a === "--cold-boot") args.coldBoot = next();
     else throw new Error(`worker-soak: unknown arg '${a}'`);
   }
   if (!/^pr-\d+$/.test(args.stack ?? "")) {
@@ -104,6 +115,12 @@ export function parseArgs(argv) {
   }
   if (!WORKER_RUNTIMES.includes(args.runtime)) {
     throw new Error(`worker-soak: --runtime must be one of ${WORKER_RUNTIMES.join("|")} (got '${args.runtime}')`);
+  }
+  if (!COLD_BOOTS.includes(args.coldBoot)) {
+    throw new Error(`worker-soak: --cold-boot must be one of ${COLD_BOOTS.join("|")} (got '${args.coldBoot}')`);
+  }
+  if (args.coldBoot !== "reset" && args.runtime !== "gce") {
+    throw new Error(`worker-soak: --cold-boot ${args.coldBoot} needs --runtime gce`);
   }
   return args;
 }
@@ -242,7 +259,17 @@ export function logLines(entries, runtime) {
     .filter(Boolean);
 }
 
-function readWorkerLines(args, target, fromIso, g = gcloud) {
+/** The earliest entry timestamp whose text carries `marker`, or null. */
+export function firstMarkerAt(entries, runtime, marker) {
+  const at = entries
+    .filter((e) => logLines([e], runtime).some((l) => l.includes(marker)))
+    .map((e) => e.timestamp)
+    .filter(Boolean)
+    .sort();
+  return at[0] ?? null;
+}
+
+function readWorkerEntries(args, target, fromIso, g = gcloud) {
   const r = g(
     ["logging", "read", workerLogFilter(args, target, fromIso), "--project", args.project,
      "--format", "json", "--limit", "500"],
@@ -250,11 +277,14 @@ function readWorkerLines(args, target, fromIso, g = gcloud) {
   );
   if (r.status !== 0) return [];
   try {
-    return logLines(JSON.parse(r.stdout), args.runtime);
+    return JSON.parse(r.stdout);
   } catch {
     return [];
   }
 }
+
+const readWorkerLines = (args, target, fromIso, g = gcloud) =>
+  logLines(readWorkerEntries(args, target, fromIso, g), args.runtime);
 
 /** The worker log lines carrying the failure-mode markers inside [fromIso, now]. */
 function workerLogMarkers(args, target, fromIso, g = gcloud) {
@@ -324,22 +354,33 @@ function resolveGceTarget(args, g = gcloud) {
   };
 }
 
-/** gce: reset the VM (a fresh boot + process), then wait for the worker's own pg-boss-ready line. */
-async function resetAndWaitReady(args, target, g, sleep) {
-  const resetAt = new Date().toISOString();
+/**
+ * gce: give the iteration a cold process per `--cold-boot`, then wait for the worker's own
+ * pg-boss-ready line. `bootMs` = the boot command → that line's own log timestamp. A ready line
+ * logged after the command is the only proof of a new process: a MIG recreate swaps the boot disk
+ * but may keep the instance id (live finding, pr-453). The target is re-resolved in case it doesn't.
+ */
+async function coldBootAndWaitReady(args, target, g, sleep) {
+  const bootAt = new Date().toISOString();
+  if (args.coldBoot === "none") return { target, bootAt, readyAt: bootAt, bootMs: null };
+  const recreate = args.coldBoot === "recreate";
   const r = g(
-    ["compute", "instances", "reset", target.instance, "--zone", target.zone, "--project", args.project],
+    recreate
+      ? ["compute", "instance-groups", "managed", "recreate-instances", target.mig, "--instances",
+         target.instance, "--zone", target.zone, "--project", args.project]
+      : ["compute", "instances", "reset", target.instance, "--zone", target.zone, "--project", args.project],
     { capture: true },
   );
-  if (r.status !== 0) throw new Error(`worker-soak: instance reset failed for ${target.instance}`);
+  if (r.status !== 0) throw new Error(`worker-soak: instance ${args.coldBoot} failed for ${target.instance}`);
   const deadline = Date.now() + args.revisionWaitMs;
   while (Date.now() < deadline) {
     await sleep(10_000);
-    if (readWorkerLines(args, target, resetAt, g).some((l) => l.includes(GCE_READY_MARKER))) {
-      return { resetAt, readyAt: new Date().toISOString() };
-    }
+    const current = recreate ? resolveGceTarget(args, g) : target;
+    if (!current) continue; // mid-replacement
+    const readyAt = firstMarkerAt(readWorkerEntries(args, current, bootAt, g), args.runtime, GCE_READY_MARKER);
+    if (readyAt) return { target: current, bootAt, readyAt, bootMs: Date.parse(readyAt) - Date.parse(bootAt) };
   }
-  throw new Error(`worker-soak: ${target.instance} never logged '${GCE_READY_MARKER}' within ${args.revisionWaitMs}ms of reset`);
+  throw new Error(`worker-soak: ${target.instance} never logged '${GCE_READY_MARKER}' within ${args.revisionWaitMs}ms of ${args.coldBoot}`);
 }
 
 async function seedFixture(db, args) {
@@ -464,10 +505,13 @@ export async function soak(args, io = {}) {
     for (let i = args.from ?? 1; i <= args.iterations; i++) {
       const iter = { iteration: i, runId: fixtureIds(args, i).runId };
       if (gce) {
-        const ready = await resetAndWaitReady(args, svc, g, sleep);
-        iter.revision = `${svc.instance}@reset:${ready.resetAt}`;
+        const ready = await coldBootAndWaitReady(args, svc, g, sleep);
+        svc = ready.target;
+        iter.machineType = svc.machineType;
+        iter.revision = `${svc.instance}@${args.coldBoot}:${ready.bootAt}`;
         iter.readyAt = ready.readyAt;
-        log(`[soak] iter ${i}: fresh VM boot, pg-boss ready at ${ready.readyAt}`);
+        iter.bootMs = ready.bootMs;
+        log(`[soak] iter ${i}: cold boot (${args.coldBoot}), pg-boss ready at ${ready.readyAt} boot=${ready.bootMs ?? "—"}ms`);
       } else {
         const prev = workerRevisionState(args, svc, g)?.latestReady ?? null;
         const upd = g(
