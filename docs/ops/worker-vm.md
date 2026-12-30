@@ -62,6 +62,16 @@ gcloud container clusters get-credentials rhema-prod-run-task-gke-c13cb80 --loca
 kubectl get jobs -n runs
 ```
 
+`kubectl get jobs` shows only runs that already have a Job. A `queued` or `provisioning` run may not have one yet,
+so also check that nobody has just started or resumed a run, by listing recent writes to the api:
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name:"rhema-prod-api" AND httpRequest.requestMethod=("POST" OR "PUT" OR "PATCH" OR "DELETE")' --project rhema-507501 --freshness 30m --limit 20 --format='value(timestamp,httpRequest.requestMethod,httpRequest.status,httpRequest.requestUrl)'
+```
+
+Don't commit that output. An empty list is a good sign, not proof: a gate deadline or the reaper can also queue a
+run, with no api call.
+
 **2. Preview, then apply.** Expect exactly two changes: `rhema-prod-worker-tmpl` replaced and
 `rhema-prod-worker-mig` updated. The template shows `machineType`, and also `disks`, but only for
 `labels` and `resourceManagerTags`, which the provider fills in later. Everything else, the egress proxy
@@ -79,8 +89,8 @@ The new VM also boots the current Container-Optimized OS image, which the previe
 to stop. On the preview both workers ran together for between 10 s and 1 min, which is safe: they share the
 same queues. Runs in progress continue, because they live in GKE Jobs and talk to the api and the proxy,
 not to the worker. The old worker does not drain. A job it holds when it stops is retried after 15 min, and
-a run caught between `provisioning` and its pod starting is failed by the sweep after 15 min and its credit
-hold released. That is why step 1 matters.
+a run caught between `provisioning` and its pod starting is failed by the sweep after 15 min, with its charges
+refunded and its credit hold released (R6FIX.60). That is why step 1 matters.
 
 **3. Check.**
 
@@ -129,6 +139,10 @@ gcloud compute instance-groups managed recreate-instances "$MIG" --project rhema
 - **Running out does not look like a crash.** In the soak a starved `e2-micro` stalled: database timeouts and
   dead SSH, no OOM kill, and a health check that still passed, so autoheal did nothing. No alert watches
   memory. The first page would be the missing cron lines, after 2 h (`D-R8COST.2-2`).
+- **Without an SSH route, watch disk reads.** A VM short of memory keeps dropping program pages and reading them
+  back from disk. Treat more than 1,000 MiB/min of reads for 3 minutes in a row
+  (`compute.googleapis.com/instance/disk/read_bytes_count` for the worker VM) as the warning sign, and go back up a
+  size (step 4). The threshold was reported from the 2026-12-30 size change; the soak files don't measure it.
 
 ## Rollback
 
