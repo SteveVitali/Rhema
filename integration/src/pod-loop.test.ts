@@ -22,6 +22,10 @@ import {
 } from "@rhema/run-task";
 import { assessPhase0ExitForRun } from "./harness.js";
 
+// The body builds an in-process Postgres: up to 4.5 s on a slow CI runner, close to the 5 s default that
+// vitest 3 also applies to synchronous work (vitest 2 did not), so the slow tests state their own limit.
+const CPU_BOUND_MS = 30_000;
+
 const review = WORKFLOW_MANIFESTS.review!;
 
 /** Adapt the real api HTTP routes to the loop's `HarnessApiClient` (token-authed, versions base64 on the wire). */
@@ -152,7 +156,7 @@ describe("pod loop over the real api routes (P0.15e; D-P0.15d-4)", () => {
     expect(versions.rows.length).toBe(1); // the harvest route persisted the brief
 
     await h.db.close();
-  });
+  }, CPU_BOUND_MS);
 
   it("RUN.1 — an INFORMATIONAL approve_scope gate opens without parking; the pod rides through to the next phase", async () => {
     const h = await setup(); // seeded project defaults to `named` → approve_scope is informational (blocking:false)
@@ -211,7 +215,7 @@ describe("pod loop over the real api routes (P0.15e; D-P0.15d-4)", () => {
     expect((state.rows[0] as { state: string }).state).not.toBe("waiting_gate");
 
     await h.db.close();
-  });
+  }, CPU_BOUND_MS);
 
   it("runs the final letter phase and delivers a completed run (Phase-0 exit checks green)", async () => {
     const h = await setup();

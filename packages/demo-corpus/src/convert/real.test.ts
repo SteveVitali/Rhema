@@ -13,6 +13,10 @@ import { parseSidecar } from "@rhema/protocols";
 import { convertProject } from "./index.js";
 import { readConvertOverrides } from "./overrides.js";
 
+// CPU-bound on the real corpus: up to 6.6 s on a slow CI runner. vitest 3 also applies the 5 s default
+// to synchronous work (vitest 2 did not), so the slow tests state their own limit.
+const CPU_BOUND_MS = 30_000;
+
 // REQ-CONV-12 (real half, amended spec §4.2) + REQ-CONV-6/15 + REQ-CORPUS-2/10/14 — the 217
 // pipeline/golden harness, unchanged, pointed at the four REAL projects (219_R7DATA.1, post
 // HUMAN-H14). Committed inputs: `corpus/<slug>/` (the H14-signed export, digest
@@ -140,7 +144,7 @@ for (const slug of SLUGS) {
       const again = project(slug);
       for (const [path, bytes] of result.outputs)
         expect(again.outputs.get(path)).toBe(bytes);
-    });
+    }, CPU_BOUND_MS);
   });
 }
 
@@ -166,7 +170,7 @@ describe("real goldens: corpus self-checks (REQ-CORPUS-10, S-6)", () => {
       expect(claim.verdict, id).toBe("contradicted");
       expect(claim.sources?.length ?? 0, id).toBeGreaterThan(0);
     }
-  });
+  }, CPU_BOUND_MS);
 
   it("SPD's C23a projects as Tier 1 · Misleading in context with its source (S-6)", () => {
     const result = project("structure-of-political-difference");
