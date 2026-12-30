@@ -6,7 +6,8 @@
 //   • `provisioning` — the worker claimed `run.start`, transitioned `queued → provisioning`, then died
 //     before the Job launched / before the pod's first heartbeat (or the launched pod never heartbeats).
 //     Past the launch SLO the sweep fails the run through the ordinary `provisioning → failed` terminal
-//     edge, which releases the writer lock; the hold + credential settle in the same transaction.
+//     edge, which releases the writer lock; debits, hold and credential settle in the same transaction
+//     (`failProvisioningRun` — a resumed run gets its committed phases refunded, like any failed run).
 //   • `queued` — the commit→enqueue window: `resolveGate` / `handleGateExpiry` / `createRun` /
 //     `skipGateByPolicy` transition to `queued` inside the tx and `queue.send` AFTER commit. A crash in
 //     between leaves the row `queued` with no job. Past the threshold the sweep re-sends the launch job —
@@ -29,12 +30,9 @@
 
 import { WORKFLOW_MANIFESTS } from "@rhema/protocols";
 import type { WorkflowKey } from "@rhema/contracts";
-import { applyTransition } from "./transition.js";
-import { revokeRunCredentials } from "./credentials.js";
-import { reconcileRunSpend, resettleRun } from "./spend.js";
+import { resettleRun } from "./spend.js";
 import { RUN_JOBS, scheduleGateExpiry } from "./queue.js";
-import type { OrchestratorDeps } from "./internal-api.js";
-import { publishCommittedEventHighWater } from "./event-store.js";
+import { failProvisioningRun, type OrchestratorDeps } from "./internal-api.js";
 import type { SqlClient } from "./tx.js";
 
 /**
@@ -71,9 +69,6 @@ export type StrandedSweepOutcome =
 interface StuckRow {
   readonly id: string;
   readonly workspace_id: string;
-  readonly hold_ledger_id: string | null;
-  readonly billing_account_id: string;
-  readonly state_since: Date;
 }
 
 interface QueuedRow {
@@ -102,60 +97,32 @@ export async function sweepStrandedRuns(
   const outcomes: StrandedSweepOutcome[] = [];
 
   // ---- Leg A (D-P0.08-4): stuck `provisioning` → failed + settle. ----
-  const provisioningCutoff = new Date(now.getTime() - (opts.provisioningSloMs ?? STUCK_PROVISIONING_MS));
+  const provisioningSloMs = opts.provisioningSloMs ?? STUCK_PROVISIONING_MS;
+  const provisioningCutoff = new Date(now.getTime() - provisioningSloMs);
   const stuck = (
     await deps.systemExec.query(
-      `select r.id, r.workspace_id, r.hold_ledger_id, w.billing_account_id, r.state_since
-         from runs r join workspaces w on w.id = r.workspace_id
-        where r.state = 'provisioning' and r.state_since < $1
-        order by r.state_since`,
+      `select id, workspace_id
+         from runs
+        where state = 'provisioning' and state_since < $1
+        order by state_since`,
       [provisioningCutoff],
     )
   ).rows as StuckRow[];
 
   for (const row of stuck) {
-    const settled = await deps.txRunner.run(row.workspace_id, async (tx): Promise<boolean> => {
-      // Re-read under lock: a first heartbeat may have landed `provisioning → running` between the
-      // system scan and this tx — never fail a run that is actually alive.
-      const cur = (
-        await tx.query("select state, state_since from runs where id = $1 for update", [row.id])
-      ).rows[0] as { state: string; state_since: Date } | undefined;
-      if (!cur || cur.state !== "provisioning") return false;
-      if (new Date(cur.state_since).getTime() >= provisioningCutoff.getTime()) return false;
-      await applyTransition(tx, deps, {
-        runId: row.id,
-        from: "provisioning",
-        to: "failed",
-        reason: "provisioning_timeout",
-        fields: {
-          failure: {
-            code: "provisioning_timeout",
-            message: `no first heartbeat within the ${Math.round((opts.provisioningSloMs ?? STUCK_PROVISIONING_MS) / 60_000)}-min launch SLO`,
-            retryable: false,
-          },
-        },
-      });
-      // The terminal edge cleared the writer lock; settle the hold + credential here (a stuck
-      // provisioning run can hold both — the credential mints before the launch it died inside).
-      if (row.hold_ledger_id) {
-        await deps.ledger.release(tx, {
-          billingAccountId: row.billing_account_id,
-          workspaceId: row.workspace_id,
-          runId: row.id,
-          holdLedgerId: row.hold_ledger_id,
-          idempotencyKey: `release:${row.id}`,
-        });
-      }
-      await reconcileRunSpend(tx, row.id); // PRB.16b — the terminal settle owns the spend figure
-      await revokeRunCredentials(tx, row.id, now);
-      return true;
+    // The settle re-reads under lock: a first heartbeat may have landed `provisioning → running` between
+    // the system scan and its tx — never fail a run that is actually alive.
+    const failed = await failProvisioningRun(deps, {
+      runId: row.id,
+      workspaceId: row.workspace_id,
+      stuckBefore: provisioningCutoff,
+      failure: {
+        code: "provisioning_timeout",
+        message: `no first heartbeat within the ${Math.round(provisioningSloMs / 60_000)}-min launch SLO`,
+        retryable: false,
+      },
     });
-    if (settled) {
-      // REQ-ENG-2 — the sweep committed a terminal settle; republish the committed high-water so the
-      // run's last batch wakes the SSE tail instead of riding the safety poll.
-      await publishCommittedEventHighWater(deps, row.workspace_id, row.id);
-      outcomes.push({ kind: "provisioning_failed", runId: row.id, workspaceId: row.workspace_id });
-    }
+    if (failed) outcomes.push({ kind: "provisioning_failed", runId: row.id, workspaceId: row.workspace_id });
   }
 
   // ---- Leg B (D-P0.10-2): stranded `queued` → re-send the launch job. ----

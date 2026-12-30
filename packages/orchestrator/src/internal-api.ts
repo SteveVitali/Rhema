@@ -2071,61 +2071,120 @@ export async function finalizeRun(
  */
 export async function failRun(
   deps: OrchestratorDeps,
-  args: { runId: string; workspaceId: string; billingAccountId: string; from: RunState; failure: { code: string; message: string; retryable: boolean }; refundCredits?: number; holdLedgerId?: string },
+  args: FailRunArgs,
 ): Promise<{ ok: true; state: RunState }> {
-  await deps.txRunner.run(args.workspaceId, async (tx) => {
-    await applyTransition(tx, deps, {
-      runId: args.runId,
-      from: args.from,
-      to: "failed",
-      reason: args.failure.code,
-      fields: { failure: args.failure },
-    });
-    // refund debits before any delivery (REQ-DATA-34); release the unused hold.
-    const refundCredits = args.refundCredits ?? (await netDebitedCredits(tx, args.runId));
-    if (refundCredits > 0) {
-      await deps.ledger.refund(tx, {
-        billingAccountId: args.billingAccountId,
-        workspaceId: args.workspaceId,
-        runId: args.runId,
-        credits: refundCredits,
-        // RES.2 — the research-preflight default refund rides the platform-fault class (same class as the
-        // Unverified refund; the pod could never reach research tools — the fault is ours, not the user's).
-        ...(args.failure.code === "research_preflight_failed"
-          ? { reason: PLATFORM_FAULT_RESEARCH_PREFLIGHT }
-          : {}),
-        idempotencyKey: `refund:${args.runId}`,
-      });
-      // PRB.08: the run row surfaces "refunded N credits; partial results kept" — emit the whitelisted fact.
-      await deps.eventWriter.append(tx, {
-        runId: args.runId,
-        type: "cost.refunded",
-        payload: { credits: refundCredits, reason: args.failure.code },
-        at: deps.clock.now(),
-      });
-    }
-    if (args.holdLedgerId) {
-      await deps.ledger.release(tx, {
-        billingAccountId: args.billingAccountId,
-        workspaceId: args.workspaceId,
-        runId: args.runId,
-        holdLedgerId: args.holdLedgerId,
-        idempotencyKey: `release:${args.runId}`,
-      });
-    }
-    // DEF.2/F5 — the metered burn the user did not pay absorbs as platform COGS (post-refund ⇒ ≈ the
-    // whole metered figure); episode-keyed so a fail→resume→fail saga absorbs each leg once.
-    await absorbMeteredGap(tx, deps, {
-      runId: args.runId,
-      workspaceId: args.workspaceId,
-      billingAccountId: args.billingAccountId,
-    });
-    await reconcileRunSpend(tx, args.runId); // PRB.16b — the terminal settle owns the spend figure
-    await revokeRunCredentials(tx, args.runId, deps.clock.now()); // terminal revocation (REQ-SPEC-11)
+  await deps.txRunner.run(args.workspaceId, (tx) => failRunInTx(tx, deps, args));
+  await afterRunFailed(deps, args);
+  return { ok: true, state: "failed" };
+}
+
+export interface FailRunArgs {
+  readonly runId: string;
+  readonly workspaceId: string;
+  readonly billingAccountId: string;
+  readonly from: RunState;
+  readonly failure: { code: string; message: string; retryable: boolean };
+  readonly refundCredits?: number;
+  readonly holdLedgerId?: string;
+}
+
+/** `failRun`'s transaction body: the terminal edge and its whole settle, committed together. */
+async function failRunInTx(tx: SqlClient, deps: OrchestratorDeps, args: FailRunArgs): Promise<void> {
+  await applyTransition(tx, deps, {
+    runId: args.runId,
+    from: args.from,
+    to: "failed",
+    reason: args.failure.code,
+    fields: { failure: args.failure },
   });
+  // refund debits before any delivery (REQ-DATA-34); release the unused hold.
+  const refundCredits = args.refundCredits ?? (await netDebitedCredits(tx, args.runId));
+  if (refundCredits > 0) {
+    await deps.ledger.refund(tx, {
+      billingAccountId: args.billingAccountId,
+      workspaceId: args.workspaceId,
+      runId: args.runId,
+      credits: refundCredits,
+      // RES.2 — the research-preflight default refund rides the platform-fault class (same class as the
+      // Unverified refund; the pod could never reach research tools — the fault is ours, not the user's).
+      ...(args.failure.code === "research_preflight_failed"
+        ? { reason: PLATFORM_FAULT_RESEARCH_PREFLIGHT }
+        : {}),
+      idempotencyKey: `refund:${args.runId}`,
+    });
+    // PRB.08: the run row surfaces "refunded N credits; partial results kept" — emit the whitelisted fact.
+    await deps.eventWriter.append(tx, {
+      runId: args.runId,
+      type: "cost.refunded",
+      payload: { credits: refundCredits, reason: args.failure.code },
+      at: deps.clock.now(),
+    });
+  }
+  if (args.holdLedgerId) {
+    await deps.ledger.release(tx, {
+      billingAccountId: args.billingAccountId,
+      workspaceId: args.workspaceId,
+      runId: args.runId,
+      holdLedgerId: args.holdLedgerId,
+      idempotencyKey: `release:${args.runId}`,
+    });
+  }
+  // DEF.2/F5 — the metered burn the user did not pay absorbs as platform COGS (post-refund ⇒ ≈ the
+  // whole metered figure); episode-keyed so a fail→resume→fail saga absorbs each leg once.
+  await absorbMeteredGap(tx, deps, {
+    runId: args.runId,
+    workspaceId: args.workspaceId,
+    billingAccountId: args.billingAccountId,
+  });
+  await reconcileRunSpend(tx, args.runId); // PRB.16b — the terminal settle owns the spend figure
+  await revokeRunCredentials(tx, args.runId, deps.clock.now()); // terminal revocation (REQ-SPEC-11)
+}
+
+/** `failRun`'s post-commit half: wake the tail, stop the heartbeat, queue the failed notice. */
+async function afterRunFailed(
+  deps: OrchestratorDeps,
+  args: { readonly runId: string; readonly workspaceId: string },
+): Promise<void> {
   // REQ-ENG-2 — republish the committed high-water so the failed run's terminal batch wakes the tail.
   await publishCommittedEventHighWater(deps, args.workspaceId, args.runId);
   await deps.heartbeats.clear(args.runId);
   await scheduleRunTerminalNotification(deps, { runId: args.runId, workspaceId: args.workspaceId, outcome: "failed" });
-  return { ok: true, state: "failed" };
+}
+
+/**
+ * `failRun` for a run that is stuck or giving up in `provisioning` (R6FIX.60) — the stranded sweep's launch
+ * SLO and `provisionRun`'s exhausted launch attempts. Both race the pod's first heartbeat, a user cancel and
+ * each other, so the run is re-read under `for update` and settled ONLY if it is still `provisioning` (and,
+ * for the sweep, has been since before `stuckBefore`); a live run is never failed. A provisioning run is not
+ * necessarily a fresh one: a gate approval or a reaper resume brings back a run with committed, debited
+ * phases, so the settle is the full one — refund, release, absorb. Returns whether this call failed the run.
+ */
+export async function failProvisioningRun(
+  deps: OrchestratorDeps,
+  args: Pick<FailRunArgs, "runId" | "workspaceId" | "failure"> & { readonly stuckBefore?: Date },
+): Promise<boolean> {
+  const failed = await deps.txRunner.run(args.workspaceId, async (tx) => {
+    const run = (
+      await tx.query(
+        `select r.state, r.state_since, r.hold_ledger_id, w.billing_account_id
+           from runs r join workspaces w on w.id = r.workspace_id where r.id = $1 for update of r`,
+        [args.runId],
+      )
+    ).rows[0] as
+      | { state: RunState; state_since: Date; hold_ledger_id: string | null; billing_account_id: string }
+      | undefined;
+    if (run?.state !== "provisioning") return false;
+    if (args.stuckBefore && new Date(run.state_since).getTime() >= args.stuckBefore.getTime()) return false;
+    await failRunInTx(tx, deps, {
+      runId: args.runId,
+      workspaceId: args.workspaceId,
+      billingAccountId: run.billing_account_id,
+      from: "provisioning",
+      failure: args.failure,
+      ...(run.hold_ledger_id ? { holdLedgerId: run.hold_ledger_id } : {}),
+    });
+    return true;
+  });
+  if (failed) await afterRunFailed(deps, args);
+  return failed;
 }
