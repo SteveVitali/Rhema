@@ -1,0 +1,22 @@
+# pulumi up --stack prod, started 2026-12-30T11:23:41Z
+# Trimmed: stack outputs, addresses and console links removed.
+Updating (prod)
+ ~  gcp:artifactregistry:Repository rhema-prod-images updating (0s) [diff: ~cleanupPolicies]
+ ~  gcp:cloudrunv2:Service rhema-prod-web updating (0s) [diff: ~template]
+ ~  gcp:artifactregistry:Repository rhema-prod-images updated (1s) [diff: ~cleanupPolicies]
+ ~  gcp:cloudrunv2:Service rhema-prod-api updating (0s) [diff: ~template]
+ ++ gcp:compute:InstanceTemplate rhema-prod-worker-tmpl creating replacement (0s) [diff: ~disks,metadata]
+ ++ gcp:compute:InstanceTemplate rhema-prod-worker-tmpl created replacement (12s) [diff: ~disks,metadata]
+ +- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl replacing (0s) [diff: ~disks,metadata]
+ +- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl replaced (0.00s) [diff: ~disks,metadata]
+ ~  gcp:compute:InstanceGroupManager rhema-prod-worker-mig updating (0s) [diff: ~versions]
+ ~  gcp:cloudrunv2:Service rhema-prod-web updated (42s) [diff: ~template]
+ ~  gcp:cloudrunv2:Service rhema-prod-api updated (62s) [diff: ~template]
+ ~  gcp:compute:InstanceGroupManager rhema-prod-worker-mig updated (209s) [diff: ~versions]
+ -- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl deleting original (0s) [diff: ~disks,metadata]
+ -- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl deleted original (11s) [diff: ~disks,metadata]
+Resources:
+    ~ 4 updated
+    +-1 replaced
+    5 changes. 201 unchanged
+Duration: 4m1s

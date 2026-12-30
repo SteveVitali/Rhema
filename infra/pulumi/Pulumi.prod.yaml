@@ -415,7 +415,10 @@ config:
   # (Cloud Build 63d9aa88, _SERVICES=api,web,collab,worker) — react-router 7.18.7 (web, GHSA-2rq8-3rm6-2w8f /
   # GHSA-qhgm-jj2j-75wj) + ws 8.23.1 (collab, GHSA-37g9-w4hg-h9qr) + the stack-scoped VM worker container
   # (#447). fetcher/convert/export/turbo-cache/run-task/egress-proxy keep their pins (no code change).
-  rhema:serviceImages: '{"api":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/api@sha256:841f6309a70cbd0204bae1a6927b75c190d4af24ecf54bf9d3ce3c56a19a46a3","web":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/web@sha256:fdfda4b41023678ab0e5a8f5f1774699b1c8d46ec0e977128624d00d465d53c5","worker":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/worker@sha256:d8fe7ab1e4c8ff0b3c771b135c72831194cfd440cf50fb46c4b3682258468b7a","fetcher":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/fetcher@sha256:8dcfa5001ad1e14375d50a45850a55fd9a1535c5337243b6e34d8607bc888789","convert":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/convert@sha256:55477d259c0035c036f4dea77b862a10c3c1c7d79e5fc4271f7b6406bb7c5085","export":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/export@sha256:56771ad4333eb5b0ab190ebd94c7ac9dd494f88e001d3ce4b52dc12ab32c12c9","collab":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/collab@sha256:b473684ddb087a88f873766e666d272a32c2dd9f17328ffedd0b6033e649cb96","turbo-cache":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/turbo-cache@sha256:0c6e4cd91629a40e553587be8310b2da8aca29c4c4fa3922761d786c9301262f"}'
+  # 2026-12-30 — R6FIX.60 deploy: api/web/worker re-pinned to the c99d5576 build (Cloud Build f95d6b15,
+  # _SERVICES=api,web,worker) — failed-start refunds (#455, worker + api) and the Vite 8.3.8 bundle (#454, web).
+  # All other images keep their pins.
+  rhema:serviceImages: '{"api":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/api@sha256:e6804aadb0a8e35757af3cf38d12ed28605c586ee298f21fee3a0a989da89787","web":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/web@sha256:41cd825a7e39161d9cf04188f17d8b8d79863ae3c3d279e3c219d285fd351eaf","worker":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/worker@sha256:f81e93b97d7591b51622496ec2725449130ff1f35a5d1c6abded69cfe594d575","fetcher":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/fetcher@sha256:8dcfa5001ad1e14375d50a45850a55fd9a1535c5337243b6e34d8607bc888789","convert":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/convert@sha256:55477d259c0035c036f4dea77b862a10c3c1c7d79e5fc4271f7b6406bb7c5085","export":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/export@sha256:56771ad4333eb5b0ab190ebd94c7ac9dd494f88e001d3ce4b52dc12ab32c12c9","collab":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/collab@sha256:b473684ddb087a88f873766e666d272a32c2dd9f17328ffedd0b6033e649cb96","turbo-cache":"us-central1-docker.pkg.dev/rhema-507501/rhema-prod/turbo-cache@sha256:0c6e4cd91629a40e553587be8310b2da8aca29c4c4fa3922761d786c9301262f"}'
   # SEC.3 (build sec3-73718cd, Cloud Build 90a36278, 2026-10-03, SHA 73718cd): the distroless
   # run-task image — no shell/pkg manager, static setpriv/unshare/mount/dumb-init, pure-argv
   # ENTRYPOINT (dumb-init → setpriv ambient caps → node harness-main), TS scoped-runner. Third
@@ -496,7 +499,7 @@ config:
     secure: AAABAJ1t1HjBSbMzJCZnCQPpD4e0hd6T8+8fIfLvvGjIMoBG/Kxm+aorm0D0aAmdMQBuh8rk5L4a7kzhwXwNI4ABPmiXHJiOd0aT71z2be2GoJPc/uPLC3BYeSS7vBJ8ITkokx86TlS4DOU46n/wkvQ4AuMTUW7+RU8B
   rhema:opsAlertWebhookUrl:
     secure: AAABAMmONveVm5n8rBbtmg50NY9ZfH6gTA9Wi9ZRPma6tjw51OY5KP2dFD7au+QSL+cUQkEDpU3mCPDAhHezzS/uRENXjPdHdRNLyKCBbqOyniAmuB0SC9LdqUYro4CGrqEewA==
-  rhema:gitSha: 5f4ade038689a7d4d605c295bd8d986b1a8ab69f
+  rhema:gitSha: c99d557637dbabf12526575f93bd5ed755c6b708
   rhema:opsAlertEmail:
     secure: AAABAHuok7VGEJDxNccmO0GEDXLPQC30Y1eyX3KQqXCrG4nVCUNISf4GumOwP4ICHTEn4s5Qwg==
   rhema:protocolsVersion: 0.4.0+07b1ad37ddaaa6f4
