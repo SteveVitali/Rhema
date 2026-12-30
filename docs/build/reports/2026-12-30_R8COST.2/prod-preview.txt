@@ -1,0 +1,9 @@
+# Read-only prod preview of this branch, 2026-12-30T06:53Z: pulumi preview --stack prod
+ ++ gcp:compute:InstanceTemplate rhema-prod-worker-tmpl create replacement [diff: ~disks,machineType]
+ +- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl replace [diff: ~disks,machineType]
+ ~  gcp:compute:InstanceGroupManager rhema-prod-worker-mig update [diff: ~versions]
+ -- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl delete original [diff: ~disks,machineType]
+Resources:
+    ~ 1 to update
+    +-1 to replace
+    2 changes. 204 unchanged

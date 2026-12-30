@@ -1,0 +1,34 @@
+# Teardown of preview pr-453, 2026-12-30 (all through scripts/live/preview-stack.mjs)
+up finished 2026-12-30T06:50:36Z
+destroy attempt 1 started 2026-12-30T06:50:36Z
+destroy attempt 1 exit=1 2026-12-30T07:11:39Z
+destroy attempt 2 started 2026-12-30T07:23:39Z
+destroy attempt 2 exit=1 2026-12-30T07:23:54Z
+destroy attempt 3 started 2026-12-30T07:35:54Z
+destroy attempt 3 exit=1 2026-12-30T07:36:04Z
+destroy attempt 4 started 2026-12-30T07:48:04Z
+destroy attempt 4 exit=1 2026-12-30T07:48:12Z
+destroy attempt 5 started 2026-12-30T08:00:12Z
+destroy attempt 5 exit=1 2026-12-30T08:00:22Z
+destroy attempt 6 started 2026-12-30T08:12:22Z
+destroy attempt 6 exit=1 2026-12-30T08:12:30Z
+destroy attempt 7 started 2026-12-30T08:24:30Z
+destroy attempt 7 exit=1 2026-12-30T08:24:38Z
+destroy attempt 8 started 2026-12-30T08:36:38Z
+destroy attempt 8 exit=1 2026-12-30T08:36:47Z
+destroy attempt 9 started 2026-12-30T08:48:47Z
+destroy attempt 9 exit=0 2026-12-30T08:49:28Z
+DESTROY COMPLETE 2026-12-30T08:49:28Z
+
+Attempts 1-8 stopped on the private-app subnet, held by a Cloud Run address reservation that Google releases 1-2 h after the last service is deleted (06:56Z).
+
+## node scripts/live/preview-orphan-sweep.mjs (after attempt 9, exit 0)
+CLEAN — no live pr-<n> resources
+
+## Checked by name, none found
+networks, subnets, addresses, firewall rules, buckets, secrets, service accounts, instance templates, disks, log metrics, alert policies
+
+## Shared resources
+Project IAM bindings: 31 before, 31 after; none lost, none gained. ciPreviewSweepBucketsList and rhema-journeys still present.
+
+preview-stack.mjs rm pr-453: Stack 'pr-453' has been removed
