@@ -792,6 +792,8 @@ export const COPY = {
     writerLockFmt: "A {workflow} run is writing this draft — editing is locked until it finishes.",
     readerLockFmt:
       "A {workflow} run is reading the frozen draft — editing is locked until it finishes.",
+    // R8COST.3 — follows `steer.startingFmt` while the run waits for its machine.
+    startingLock: "Editing is locked until the run finishes.",
     cancelRun: "Cancel run to edit",
     sync: {
       // §5.10's verbatim vocabulary (lowercase, as the status-bar mock renders) — `offline`

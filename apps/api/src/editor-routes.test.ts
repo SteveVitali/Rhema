@@ -179,6 +179,23 @@ describe("POST …/save — the debounced autosave (AC1/AC5; no Save verb)", () 
     expect(doc.markdown).toContain("More.");
   });
 
+  it("the document read says when the run holding the head still waits for its machine (R8COST.3)", async () => {
+    await seedReviewedHead();
+    await seedRun(db, {
+      runId: "run_starting",
+      workspaceId: seed.workspaceId,
+      projectId: seed.projectId,
+      workflow: "draft",
+      state: "provisioning",
+      lockSet: [lockKeys.nsWrite("writer", seed.projectId)],
+    });
+    const lock = async () => ((await (await app.request(url(""))).json()) as { lock: unknown }).lock;
+    const held = { runId: "run_starting", kind: "writer", workflow: "draft" };
+    expect(await lock()).toEqual({ ...held, starting: true });
+    await db.pg.query("update runs set state = 'running' where id = 'run_starting'");
+    expect(await lock()).toEqual(held);
+  });
+
   it("409s while a run holds the head (read-only during runs — §6.3), and saves after the lock clears", async () => {
     await seedReviewedHead();
     await seedRun(db, {

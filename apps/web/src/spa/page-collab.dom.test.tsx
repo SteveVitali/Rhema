@@ -353,6 +353,40 @@ describe("SPA.24 — the 10 s visible-only lock poll", () => {
     expect(pageRoot().dataset["locked"]).toBe("0");
   });
 
+  // R8COST.3 — a run that waits for its machine reads nothing yet. The 10 s timer alone must swap the
+  // words when it starts: no reload, no event, no focus change.
+  it("says a machine is being made ready, then that the run is reading, with no reload", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const { pageRoot, lockBanner } = await mountEditor();
+      const text = () => lockBanner().querySelector("[data-page-banner-text]")!.textContent;
+      const nextPoll = async (lock: Record<string, unknown> | null) => {
+        docResponse = { draftId: DRAFT, draftN: 7, lock, findings: [] } as typeof docResponse;
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(10_000);
+        });
+      };
+      const waiting =
+        "Getting a machine ready. This can take up to 5 minutes. Editing is locked until the run finishes.";
+      expect(lockBanner().getAttribute("data-starting-text")).toBe(waiting);
+
+      const review = { runId: "r_1", kind: "reader", workflow: "review" };
+      await nextPoll({ ...review, starting: true });
+      expect(text()).toBe(waiting);
+      expect(pageRoot().dataset["locked"]).toBe("1");
+
+      await nextPoll(review);
+      expect(text()).toBe("A review run is reading the frozen draft — editing is locked until it finishes.");
+      expect(pageRoot().dataset["locked"]).toBe("1");
+
+      await nextPoll(null);
+      expect(lockBanner().style.display).toBe("none");
+      expect(pageRoot().dataset["locked"]).toBe("0");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("resyncs the rail's lost flags + notes (and keeps decoration inputs in step)", async () => {
     const { pageRoot } = await mountEditor({ findings: [FINDING] });
     // the RAIL row — the live view's finding decorations carry data-finding-id too, so the

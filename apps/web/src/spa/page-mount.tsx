@@ -66,7 +66,7 @@ interface PageDocResponse {
   draftId?: string;
   draftN?: number;
   state?: string;
-  lock?: { runId: string; kind: "writer" | "reader"; workflow: string } | null;
+  lock?: { runId: string; kind: "writer" | "reader"; workflow: string; starting?: true } | null;
   findings?: { findingId: string; severity: string; anchor: unknown; lost: boolean }[];
   provenance?: Record<string, unknown> | null;
   venueCap?: string | null;
@@ -411,12 +411,12 @@ export function PageMount(props: PageMountProps): ReactNode {
         el.dataset.syncState = state;
       };
 
-      const setLockBanner = (lock: { kind: "writer" | "reader"; workflow: string } | null): void => {
+      const setLockBanner = (lock: { kind: "writer" | "reader"; workflow: string; starting?: true } | null): void => {
         const banner = lockBanner();
         if (!banner) return;
         banner.style.display = lock == null ? "none" : "flex";
         const template =
-          lock == null ? "" : (banner.dataset[lock.kind === "writer" ? "writerText" : "readerText"] ?? "");
+          lock == null ? "" : (banner.dataset[lock.starting ? "startingText" : lock.kind === "writer" ? "writerText" : "readerText"] ?? "");
         const text = lockBannerText();
         if (text) text.textContent = template.replace("{workflow}", lock?.workflow ?? "");
       };

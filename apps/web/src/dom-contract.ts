@@ -1668,6 +1668,7 @@ export const DOM_CONTRACT: Record<DomContractSurface, readonly DomContractEntry[
     // gates moved to the Inbox/Timeline, the entries to the empty-Page affordance row.
     a("data-writer-text", "conditional", "ui/page-editor banner"),
     a("data-reader-text", "conditional", "ui/page-editor banner"),
+    a("data-starting-text", "conditional", "ui/page-strip lock banner (R8COST.3: the run waits for its machine)"),
     a("data-lost", "conditional", "ui/page-editor + spa/page-mount rail"),
     a("data-lost-note-text", "conditional", "ui/page-editor rail"),
     a("data-proposal-accept", "conditional", "ui/page-editor + client/page"),

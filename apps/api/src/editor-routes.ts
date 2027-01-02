@@ -54,12 +54,12 @@ async function editorLock(
 ): Promise<EditorLock | null> {
   const runs = (
     await exec.query(
-      `select id, workflow, lock_set from runs where project_id = $1 and state = any($2::text[])`,
+      `select id, workflow, state, lock_set from runs where project_id = $1 and state = any($2::text[])`,
       [projectId, HOLDING_STATES as unknown as string[]],
     )
-  ).rows as { id: string; workflow: string; lock_set: string[] }[];
+  ).rows as { id: string; workflow: string; state: string; lock_set: string[] }[];
   return editorLockForRuns(
-    runs.map((r) => ({ id: r.id, workflow: r.workflow, lockSet: r.lock_set ?? [] })),
+    runs.map((r) => ({ id: r.id, workflow: r.workflow, state: r.state, lockSet: r.lock_set ?? [] })),
     { projectId, draftId },
   );
 }

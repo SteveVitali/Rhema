@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { UI_LABELS } from "@rhema/contracts";
 import { projectState, type ProjectStateInput } from "./project-state.js";
 import { createOrchestratorTestDb } from "./testing/pg.js";
 
@@ -97,6 +98,15 @@ describe("§6.3 project state function (REQ-PROD-9; REQ-SPEC-3) — every row", 
     expect(s.pill).toBe("Running");
     expect(s.suggested.action).toBe("show_run");
     expect(s.key).toBe("draft"); // underlying content state preserved
+  });
+
+  it("overlay running: while every executing run waits for its machine the pill is Starting (R8COST.3)", () => {
+    const s = projectState(withDraft({ runs: [{ state: "provisioning" }] }));
+    expect(s.overlay).toBe("running"); // grouping and the next step do not change
+    expect(s.pill).toBe(UI_LABELS.runState.provisioning);
+    expect(s.suggested.action).toBe("show_run");
+    const both = projectState(withDraft({ runs: [{ state: "provisioning" }, { state: "running" }] }));
+    expect(both.pill).toBe("Running");
   });
 
   it("overlay needs_you: any run in waiting_gate → pill Needs you, the Approval card", () => {

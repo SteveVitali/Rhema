@@ -211,6 +211,21 @@ describe("editorLockForRuns — the editor's read-only rule (§5.4/§6.3)", () =
     expect(editorLockForRuns(runs, args)).toMatchObject({ runId: "r_w", kind: "writer" });
   });
 
+  it("says a provisioning run is still starting, and stops saying so once it runs (R8COST.3)", () => {
+    const review = mk("r_r", "review", [lockKeys.draftRead("dft_1")]);
+    const draft = mk("r_w", "draft", [lockKeys.draftWrite("dft_1")]);
+    expect(editorLockForRuns([{ ...review, state: "provisioning" }], args)).toEqual({
+      runId: "r_r",
+      kind: "reader",
+      workflow: "review",
+      starting: true,
+    });
+    expect(editorLockForRuns([{ ...draft, state: "provisioning" }], args)?.starting).toBe(true);
+    for (const state of ["running", "waiting_gate", "finalizing"]) {
+      expect(editorLockForRuns([{ ...review, state }], args)).not.toHaveProperty("starting");
+    }
+  });
+
   it("no holding runs → the editor is writable", () => {
     expect(editorLockForRuns([], args)).toBeNull();
   });

@@ -143,28 +143,40 @@ export interface EditorLock {
   /** 'writer' — a run is writing this project (ns:write / draft:write); 'reader' — a run is reading THIS head. */
   readonly kind: "writer" | "reader";
   readonly workflow: string;
+  /** R8COST.3 — set while the run waits for its machine (`provisioning`): it neither reads nor writes yet. */
+  readonly starting?: true;
 }
 
 /**
  * The run lock the Page surfaces (§6.3): a writer run in the project (any `ns:write:*:<projectId>` key, or a
  * `draft:write` on the head) locks the whole project; a reader run holding `draft:read:<headId>` locks that
  * frozen head. Writers win over readers. `runs` are the project's lock-holding rows (caller filters to
- * HOLDING_STATES); pure so the editor read + the save guard share one rule.
+ * HOLDING_STATES); pure so the editor read + the save guard share one rule. `state` is only needed by a caller
+ * that shows the lock: it sets `starting`.
  */
 export function editorLockForRuns(
-  runs: readonly { readonly id: string; readonly workflow: string; readonly lockSet: readonly string[] }[],
+  runs: readonly {
+    readonly id: string;
+    readonly workflow: string;
+    readonly lockSet: readonly string[];
+    readonly state?: string;
+  }[],
   args: { readonly projectId: string; readonly draftId: string },
 ): EditorLock | null {
+  const lock = (r: (typeof runs)[number], kind: EditorLock["kind"]): EditorLock => ({
+    runId: r.id,
+    kind,
+    workflow: r.workflow,
+    ...(r.state === "provisioning" ? { starting: true as const } : {}),
+  });
   for (const r of runs) {
     const writerKey =
       r.lockSet.some((k) => k.startsWith("ns:write:") && k.endsWith(`:${args.projectId}`)) ||
       r.lockSet.includes(lockKeys.draftWrite(args.draftId));
-    if (writerKey) return { runId: r.id, kind: "writer", workflow: r.workflow };
+    if (writerKey) return lock(r, "writer");
   }
   for (const r of runs) {
-    if (r.lockSet.includes(lockKeys.draftRead(args.draftId))) {
-      return { runId: r.id, kind: "reader", workflow: r.workflow };
-    }
+    if (r.lockSet.includes(lockKeys.draftRead(args.draftId))) return lock(r, "reader");
   }
   return null;
 }

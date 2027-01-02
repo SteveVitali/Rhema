@@ -283,12 +283,15 @@ export function PageStrip(props: PageStripProps): ReactNode {
         }}
         data-writer-text={L.writerLockText("{workflow}")}
         data-reader-text={L.readerLockText("{workflow}")}
+        data-starting-text={L.startingLockText}
       >
         <span data-page-banner-text>
           {props.lock
-            ? props.lock.kind === "writer"
-              ? L.writerLockText(props.lock.workflow)
-              : L.readerLockText(props.lock.workflow)
+            ? props.lock.starting
+              ? L.startingLockText
+              : props.lock.kind === "writer"
+                ? L.writerLockText(props.lock.workflow)
+                : L.readerLockText(props.lock.workflow)
             : ""}
         </span>
         <form method="post" action={props.cancelUrl} className="ui-c2-m0">

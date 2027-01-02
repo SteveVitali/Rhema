@@ -110,7 +110,10 @@ function base(key: ProjectStateKey, s: SuggestedNext): ProjectState {
 /** Compute the §6.3 state (base key + pill + suggested next) with the running / needs_you overlays applied. */
 export function projectState(input: ProjectStateInput): ProjectState {
   const archived = input.archivedAt != null;
-  const executing = input.runs.some((r) => EXECUTING.has(r.state));
+  const executingRuns = input.runs.filter((r) => EXECUTING.has(r.state));
+  const executing = executingRuns.length > 0;
+  // R8COST.3 — a run that waits for its machine is not running yet; the pill says what the run card says.
+  const starting = executing && executingRuns.every((r) => r.state === "provisioning");
   const needsYou = input.runs.some((r) => r.state === "waiting_gate");
 
   // Overlay precedence follows §6.3's pseudocode: archived first, then a running run, then an open approval.
@@ -118,7 +121,7 @@ export function projectState(input: ProjectStateInput): ProjectState {
     return base("archived", suggested("none", null));
   }
   if (executing) {
-    return { key: baseKey(input), pill: "Running", overlay: "running", suggested: suggested("show_run", "the run card") };
+    return { key: baseKey(input), pill: starting ? "Starting" : "Running", overlay: "running", suggested: suggested("show_run", "the run card") };
   }
   if (needsYou) {
     return {
