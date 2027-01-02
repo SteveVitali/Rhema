@@ -1,6 +1,8 @@
 # ADR-142: The prod sandbox pool scales to zero; a start from an empty pool is an exception to the 45 s target
 
-- **Status:** Accepted. Source only: the preview proof and the prod steps are owed (`D-R8COST.3-1`, `D-R8COST.3-2`).
+- **Status:** Accepted. Rehearsed on a preview. A delivered Review and the prod steps are still owed.
+  The rehearsal (2027-01-02) added a control plane restart (decision 9). The open items are `D-R8COST.3-1` and
+  `D-R8COST.3-2`.
 - **Date:** 2027-01-02
 - **Ticket:** 346_R8COST.3 (gate `GD-SANDBOX-DEMAND.R8`)
 - **Authority:** operator, 2027-01-02, just before 07:52:28Z, in the GCP cost session: "yes, yes, and yes", to
@@ -20,7 +22,7 @@ as the first step, with three obstacles. Two are gone:
 | --- | --- |
 | GKE does not empty a cluster's only pool, so the worker would resize it, with a wider IAM grant and an idle timer | From 1.37.1-gke.3020000 GKE does it itself, behind a cluster setting with a delay of up to 3 hours. No new grant, no timer |
 | The UI needs a "starting" state | It has one. It needed words |
-| The first Review after a quiet spell waits for a node | Still true: an estimated 2 to 5 minutes, which the operator has accepted |
+| The first Review after a quiet spell waits for a node | Still true: an estimated 2 to 5 minutes, which the operator has accepted. The rehearsal measured 1 min 47 s to 3 min 31 s |
 
 A new node also exposes a weakness that an always-on node hides. The run process makes its first network call
 once and the Job is never restarted, while DNS and Google sign-in on a new node can come up after the run image.
@@ -48,6 +50,33 @@ On 2026-12-16 the DNS helper started 2 seconds after it. Such a Review would fai
    accept them.
 8. **The cluster setting and the 1.37 upgrade stay manual** (`docs/ops/run-task-pool.md`), because the pinned
    Pulumi provider has no field for the setting.
+9. **Changing the setting is followed by a control plane restart** (added after the rehearsal). A running autoscaler
+   ignores the setting, on or off, until it restarts. Changing the autoscaling profile to `optimize-utilization` is
+   the restart we use: one command, about 4½ minutes, and that profile also removes an idle node sooner. To undo, turn
+   the setting off and change the profile back, in that order.
+
+## What the rehearsal showed
+
+Preview `pr-460`, 2027-01-02, prod's shape on GKE 1.37.3. Details and times:
+`docs/build/reports/2027-01-02_R8COST.3-rehearsal/rehearsal.md`.
+
+- **The setting works only after a control plane restart.** For 37 minutes after it was turned on, GKE never considered
+  the idle node. After a restart the node went every time: with the `optimize-utilization` profile seven times, about
+  4 minutes after the last Job, and with the default profile once, about 13 minutes after. Turned off without a
+  restart, GKE still removed the node. Turned off with one, the node came back by itself and stayed.
+- **System pods do not bring a node back.** Nine of them waited without a node for 30 minutes and GKE added none.
+- **`wait-for-node` is needed.** On two of five new nodes it held the run back for 9 and 15 seconds, and a probe on
+  three nodes found DNS still down 10 seconds or more after the first container started. On a node that is already up
+  it adds a second or two.
+- **Network rules held from the first moment.** Jobs on three new nodes tried public addresses and got nowhere, from
+  0.15 seconds after their first container started. The rules did this work themselves: on one of those nodes a control Job outside them reached two addresses that the
+  sandbox Job, tested at the same time, could not.
+- **A running Job keeps its node**: 12 minutes with a 1-minute delay, under `optimize-utilization`.
+- **Not shown: a Review that delivers.** The one real Review started from zero nodes in 1 min 53 s, then failed in
+  its first phase because the model provider refused the preview's key. It cost nothing, and the credit hold was
+  released in full.
+- **Most people would not see the waiting line.** It is on the run card, in the Timeline tab of the right-hand panel,
+  which is closed by default. The page itself says "Running" and that a review is reading the draft.
 
 ## Consequences
 
@@ -58,12 +87,17 @@ On 2026-12-16 the DNS helper started 2 seconds after it. Such a Review would fai
   2026-09-17 worked. If one does not, the run fails at 15 minutes with a full refund and a notice.
 - **A failed run's Job can keep asking for a node** for up to six hours, because nothing deletes it. The run
   process would be refused, and the cost is one idle node for a few hours. The runbook has the command.
-- **Every start, warm or not, gains one short step**: the init container's own start, estimated at a second or
-  two. The preview has to measure it.
+- **Every start, warm or not, gains one short step**: the init container's own start. On a node that was already up,
+  the run container started 3 seconds after its Job, and the step took one to two of them.
 - **The applied change is in place.** In the provider, the node pool's `autoscaling` and `node_count` can be
   updated and only `initial_node_count` forces a new pool (terraform-provider-google-beta `6a9e0f0b`,
   `resource_container_node_pool.go`), and the program never sets that one. A plan that replaces the pool must
   not be applied: the loader, the pre-warmer and the worker select nodes by its name.
+- **Turning it on or off interrupts the cluster's API** on and off for about 15 seconds. A Review that starts in those
+  seconds could fail to launch. What a running one notices is untested, so the runbook asks for a quiet moment.
+- **The setting reads back as changed even when it has no effect.** Only an empty pool, or the autoscaler's own status,
+  shows that it works.
+- **The alert for a node GKE can't add has never met a real error.** Two attempts to cause one on the preview failed.
 - **Nobody is told if the setting gets lost.** The cost would go back to about $28 a month and nothing would
   break. The runbook says when to check.
 - **No golden re-run.** The operator's ruling of 2026-12-30T09:48:05Z stands: "no more paid quality tests, you can
@@ -82,8 +116,9 @@ On 2026-12-16 the DNS helper started 2 seconds after it. Such a Review would fai
 
 ## Revisit trigger
 
-- The preview shows that the pool does not empty, or that system pods bring a node back.
+- The pool stops emptying although the setting is on and the control plane has restarted since.
 - Starts from zero take more than 5 minutes at p95 in the weekly reading.
 - A zone stockout fails a real Review: allow the pool a second zone.
 - Traffic grows until the node rarely sits idle for three hours: the saving is gone, so go back to one fixed node.
-- The Pulumi provider gains the scale-to-zero field: move the setting into the program.
+- The Pulumi provider gains the scale-to-zero field: move both steps into the program. It already has one for the
+  profile. They stay together as manual steps because their order matters.

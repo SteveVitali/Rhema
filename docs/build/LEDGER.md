@@ -1919,3 +1919,9 @@ decomposition) predate the convention and remain in the prior region verbatim._
   - Prod's sandbox pool becomes 0 to 1 and Pulumi stops setting the node count; a local plan comparison shows an in-place update. The run pod waits for DNS and Google sign-in before the run process starts, and is marked "do not evict". The run image does not change.
   - Slow starts from an empty pool are measured apart and never page; a failed start, and GKE failing to add a node, now do. The run card says what it is waiting for.
   - The pool does not empty until GKE 1.37 and a manual cluster setting, both in `docs/ops/run-task-pool.md`. Opened D-R8COST.3-1 (preview rehearsal) and D-R8COST.3-2 (prod). D-COST.1-3 (b) gets a dated note and closes with D-R8COST.3-2.
+- 2027-01-02 — **R8COST.3 rehearsed on preview `pr-460`, then torn down. The pool works on demand; no Review was delivered** — PR #460 (draft) · evidence `reports/2027-01-02_R8COST.3-rehearsal/`.
+  - **Changed by the rehearsal:** turning scale to zero on, or off, does nothing until the cluster's control plane restarts. Changing the autoscaling profile restarts it, so that is now a second manual step, for the undo too (ADR-142 decision 9, `docs/ops/run-task-pool.md`).
+  - After the restart: eight removals out of eight, zero nodes for 30 minutes, five starts in 1 min 47 s to 3 min 31 s, two Jobs on one node, a 12-minute Job kept its node, and no public network access from a new node's first moment.
+  - **Failed:** the one real Review started from zero, then stopped in its first phase because the model provider refused the preview's key. $0, hold released, not retried. D-R8COST.3-1 stays OPEN for a delivered Review.
+  - **Unproven:** the no-machine alert. No real autoscaler error could be caused.
+  - The waiting line is not on screen by default: it is in a closed panel. Nothing was changed in the interface.

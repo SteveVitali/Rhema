@@ -43,6 +43,11 @@ Mocks compare inputs, so they can't prove what a real plan will say. The prod pr
 - GKE's 30-minute pause between tries is documented for quota errors. The design gave it for a zone without capacity.
 - The pool can't empty on GKE 1.36: a minimum of 0 alone leaves the last node up. So the pool change is safe to
   deploy before the upgrade.
+- On 1.37 turning the setting on is not enough either: the running autoscaler ignores it until the control plane
+  restarts. The same goes for turning it off. The rehearsal found this.
+- The rehearsal's first explanation was wrong. It blamed the default autoscaling profile, because GKE's own pods use
+  54% of an `e2-medium` and the pool emptied right after the profile was changed. Putting the default profile back
+  showed that the restart was the cure.
 - The design doesn't mention that a failed run's Job stays `Pending` for up to six hours and keeps asking for a node.
   The runbook covers it.
 
@@ -62,8 +67,27 @@ Run on this Mac, on the touched packages:
 
 Left to CI: the full suite, the server-Postgres tests, image builds, browser legs and the remaining `check:*` gates.
 
-**Not proven anywhere yet:** a start from an empty pool, GKE emptying the pool, and the wording in a real browser.
-These are D-R8COST.3-1 and D-R8COST.3-2.
+## Rehearsal on a preview (2027-01-02, `pr-460`)
+
+Full record: `docs/build/reports/2027-01-02_R8COST.3-rehearsal/rehearsal.md`.
+
+| Point | Result |
+|---|---|
+| 1. Pool empties by itself and stays empty | **Only after a control plane restart**, for which the profile change is used. Then eight times out of eight, and empty for 30 minutes with nine system pods waiting |
+| 2. Five starts from zero | Pass: 1 min 47 s to 3 min 31 s. `wait-for-node` really waited twice, 9 s and 15 s. AppArmor refused none of these, and one later start, which began on the retry 13 s on |
+| 3. Two Jobs share one node | Pass |
+| 4. A Job longer than the delay keeps its node | Pass: 12 minutes against a 1-minute delay |
+| 5. Network in the first seconds | Pass: no public access from a new node's first 0.15 s, in every try |
+| 6. The real Review | **Fail.** Running 1 min 53 s after the click, then failed in its first phase: the model provider refused the preview's key (HTTP 401). $0. Not retried. The waiting line was in a closed panel, so not on screen |
+| 7. The no-machine alert | **Unproven.** Two attempts to cause a real autoscaler error gave none, so the filter has never matched one |
+| 8. Output of the settings check | Recorded in the runbook |
+| 9. Undo | Pass, but it needs the restart too: about 5 minutes, and the node comes back by itself and stays. A node by hand takes 86 s |
+
+**Still not proven:** a Review that delivers after a start from zero, the no-machine alert, and the prod steps. D-R8COST.3-1 stays open for
+the first, D-R8COST.3-2 for the second.
+
+The test account was given 900 credits by running the ledger's own audited grant function in the preview's migrate Job,
+the same Job that `seed-invite` uses.
 
 ## Golden re-run
 
