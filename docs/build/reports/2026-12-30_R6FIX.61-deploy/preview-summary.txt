@@ -1,0 +1,14 @@
+# pulumi preview --stack prod, final preview before the apply (2026-12-30)
+# Trimmed: stack outputs, addresses and console links removed.
+Previewing update (prod)
+ ~  gcp:artifactregistry:Repository rhema-prod-images update [diff: ~cleanupPolicies]
+ ~  gcp:cloudrunv2:Service rhema-prod-web update [diff: ~template]
+ ~  gcp:cloudrunv2:Service rhema-prod-api update [diff: ~template]
+ ++ gcp:compute:InstanceTemplate rhema-prod-worker-tmpl create replacement [diff: ~disks,metadata]
+ +- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl replace [diff: ~disks,metadata]
+ ~  gcp:compute:InstanceGroupManager rhema-prod-worker-mig update [diff: ~versions]
+ -- gcp:compute:InstanceTemplate rhema-prod-worker-tmpl delete original [diff: ~disks,metadata]
+Resources:
+    ~ 4 to update
+    +-1 to replace
+    5 changes. 201 unchanged
