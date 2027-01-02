@@ -45,7 +45,8 @@ On 2026-12-16 the DNS helper started 2 seconds after it. Such a Review would fai
    pages where the pool scales to zero. The 15-minute limit does not change.
 6. **The user is told.** While a run waits for its machine, the card says so and gives the 5-minute limit. It adds
    that nothing has been charged only if no phase has finished and no credits were spent, so a Review resuming
-   after an approval never says it.
+   after an approval never says it. Since the rehearsal the page's lock banner says it too, without the charge note,
+   and the status under the title reads "Starting".
 7. **A preview can take prod's shape** with `rhema:runTaskPoolShape: prod` and `rhema:gkeVersion`. Only previews
    accept them.
 8. **The cluster setting and the 1.37 upgrade stay manual** (`docs/ops/run-task-pool.md`), because the pinned
@@ -76,7 +77,8 @@ Preview `pr-460`, 2027-01-02, prod's shape on GKE 1.37.3. Details and times:
   its first phase because the model provider refused the preview's key. It cost nothing, and the credit hold was
   released in full.
 - **Most people would not see the waiting line.** It is on the run card, in the Timeline tab of the right-hand panel,
-  which is closed by default. The page itself says "Running" and that a review is reading the draft.
+  which is closed by default. The page itself said "Running" and that a review was reading the draft. Changed the same
+  day (decision 6).
 
 ## Consequences
 

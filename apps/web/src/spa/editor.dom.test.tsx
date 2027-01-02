@@ -848,6 +848,73 @@ describe("R7WRITE.1b — anchored comments + the fork-undo toast (REQ-WRITE-2/7)
     expect(card.textContent).toContain("tighten this claim");
   });
 
+  it("/p/:slug — a run that waits for its machine says so, and the page corrects itself when it starts (R8COST.3)", async () => {
+    const sources: { url: string; on: Map<string, (m: { data: string }) => void> }[] = [];
+    vi.stubGlobal(
+      "EventSource",
+      class {
+        on = new Map<string, (m: { data: string }) => void>();
+        constructor(readonly url: string) {
+          sources.push(this);
+        }
+        addEventListener(type: string, fn: (m: { data: string }) => void): void {
+          this.on.set(type, fn);
+        }
+        close(): void {}
+      },
+    );
+    const during = (state: "provisioning" | "running"): BffProjectTwin => ({
+      ...PROJECT_TWIN,
+      project: { ...PROJECT_TWIN.project, pill: state === "provisioning" ? "Starting" : "Running" },
+      page: {
+        ...(PROJECT_TWIN.page as NonNullable<BffProjectTwin["page"]>),
+        doc: {
+          ...DOC,
+          lock: {
+            runId: "r_1",
+            kind: "reader",
+            workflow: "review",
+            ...(state === "provisioning" ? { starting: true } : {}),
+          },
+        } as never,
+      },
+      ide: {
+        ...IDE,
+        activeRun: { runId: "r_1", state },
+        feed: { runId: "r_1", eventsUrl: `/p/${SLUG}/r/r_1/events`, density: "details", rows: [], lastSeq: 0 },
+      } as never,
+    });
+    const inner = makeFetch();
+    let state: "provisioning" | "running" = "provisioning";
+    const impl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url === "/bff/feed-labels") return jsonResponse(200, { t: { "run.state_changed": "Run {to}" }, enums: {} });
+      if (init?.method === "GET" && url.split("?")[0] === `/bff/p/${SLUG}`) return jsonResponse(200, during(state));
+      return inner.impl(input, init);
+    });
+    await mountAt(`/p/${SLUG}`, bootFor(SPA_EDITOR), impl);
+    const banner = () => el()!.querySelector('[data-page-banner="lock"] [data-page-banner-text]')?.textContent;
+    const words = () => [...el()!.querySelectorAll("p")].map((p) => p.textContent);
+    await vi.waitFor(() =>
+      expect(banner()).toBe(
+        "Getting a machine ready. This can take up to 5 minutes. Editing is locked until the run finishes.",
+      ),
+    );
+    expect(words()).toContain("Starting");
+    await vi.waitFor(() => expect(sources.length).toBeGreaterThan(0));
+
+    state = "running";
+    await act(async () => {
+      const ev = { type: "run.state_changed", seq: 1, payload: { from: "provisioning", to: "running" } };
+      sources.at(-1)!.on.get("run.state_changed")!({ data: JSON.stringify(ev) });
+    });
+    await vi.waitFor(() =>
+      expect(banner()).toBe("A review run is reading the frozen draft — editing is locked until it finishes."),
+    );
+    expect(words()).toContain("Running");
+    expect(words()).not.toContain("Starting");
+  });
+
   it("rhema:fork-toast pushes the 'reviewed version' toast with the Undo action (REQ-WRITE-7)", async () => {
     const f = makeFetch();
     await mountAt(`/p/${SLUG}/v/7`, bootFor(SPA_EDITOR), f.impl);

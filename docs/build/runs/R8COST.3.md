@@ -89,6 +89,30 @@ the first, D-R8COST.3-2 for the second.
 The test account was given 900 credits by running the ledger's own audited grant function in the preview's migrate Job,
 the same Job that `seed-invite` uses.
 
+## The wait, made visible (2027-01-02, after the rehearsal)
+
+Operator, 2027-01-02T17:24:07Z, relayed by the coordinating session: "yes you can retry ... and add visible getting machine ready message. i approve 2.-4, continue". It covers this change and one retry of the
+real Review on a new preview, $3 at most. **The retry has not started.**
+
+| While the run waits for its machine | Before | Now |
+|---|---|---|
+| The page's lock banner | "A review run is reading the frozen draft — editing is locked until it finishes." | "Getting a machine ready. This can take up to 5 minutes. Editing is locked until the run finishes." |
+| The status under the title | "Running" | "Starting" |
+
+- **How it knows.** The editor's lock now carries `starting` while the run is `provisioning` (`editorLockForRuns`, read
+  by the api's document route). A run that will write a draft gets the same line, because the old one was wrong there too.
+- **How it changes by itself.** The page already asks for the lock every 10 seconds, and that poll swaps the banner. On
+  the signed-in app the run's own events also refetch the page, which updates the status. On a phone page the banner
+  changes, and the status waits for the next page load, as it always has.
+- **Tests for that:** the 10-second timer alone swaps the banner (`page-collab.dom.test.tsx`), and on the whole page the
+  run's state event changes both the banner and the status (`editor.dom.test.tsx`). Neither reloads anything.
+- **Deploy order does not matter.** An older api sends no `starting`, and the banner then reads as before.
+- The status also shows in the project list, so a waiting project reads "Starting" there, still under "Running".
+- It has not been seen in a browser yet. The retry's preview is where that happens.
+
+Checks, on the touched files only: 13 test files (240 tests), typecheck and lint of orchestrator, api-client, ui, api
+and web, and `check:dom-contract`. All pass. Left to CI: everything else, including the bundle budget.
+
 ## Golden re-run
 
 Skipped. The deploy of this change would count as protocol-affecting, because it touches the run launch path. The
