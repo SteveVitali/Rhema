@@ -1,0 +1,11 @@
+# pulumi up --stack prod, started 2027-01-02T01:02:49Z, finished 2027-01-02T01:03:53Z
+# Trimmed: stack outputs, addresses and console links removed.
+Updating (prod)
+ ~  gcp:artifactregistry:Repository rhema-prod-images updating (0s) [diff: ~cleanupPolicies]
+ ~  gcp:artifactregistry:Repository rhema-prod-images updated (1s) [diff: ~cleanupPolicies]
+ ~  gcp:cloudrunv2:Service rhema-prod-collab updating (0s) [diff: ~template]
+ ~  gcp:cloudrunv2:Service rhema-prod-collab updated (51s) [diff: ~template]
+Resources:
+    ~ 2 updated
+    204 unchanged
+Duration: 1m1s

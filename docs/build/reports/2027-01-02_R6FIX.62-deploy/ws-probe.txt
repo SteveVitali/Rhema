@@ -1,0 +1,10 @@
+# One plain connection to wss://rhema.tools/collab: open, ping, pong, close. Times in ms from the start.
+# No document traffic and no sign-in.
+## Before the apply (cold start)
+{"at":"2027-01-02T00:22:56.517Z","open":9201,"pong":9262,"close":1000}
+blocks route without sign-in: 401
+## After the apply
+{"at":"2027-01-02T01:04:30.626Z","open":113,"pong":154,"close":1000}
+{"at":"2027-01-02T01:04:30.895Z","open":122,"pong":165,"close":1000}
+{"at":"2027-01-02T01:04:31.127Z","open":103,"pong":147,"close":1000}
+blocks route without sign-in: 401
