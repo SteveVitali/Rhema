@@ -2733,6 +2733,8 @@ Export is the only way out (Q-9) and must be complete. Formats: md, txt, html, d
 
 > **Amended 2026-09-30 (REQ-SPEC-29, ADR-016; REQ-GROWTH-1):** browser-journey acceptance runs on every user-surface Stage B and on a schedule against prod; `import_preview_p95_s` ≤ 20 (text formats) joins the SLO table. See the Appendix A.9 note.
 
+> **Amended 2027-01-02 (ADR-142; operator ruling):** a start from an empty sandbox pool may take up to 5 minutes and is not held to the run-start and gate-resume targets below. Both targets and both alerts are unchanged for every other start. See the Appendix A.9 note.
+
 OTel collector sidecars in `run-task`, `api` and `worker` → Google Cloud Operations (Cloud Trace / Cloud Logging / Cloud Monitoring); the SDK inherits OTel config with **all content flags off** (prompts, tool details, tool content, raw API bodies) so traces carry ids and counts only; W3C trace context propagated from the worker span so a run is one trace with phase and subagent spans. Product observability is our own tables (`run_events`, `run_steps`, `usage_records`) — the same data the user sees; a replay view reads the event chain and artifact diffs and never re-executes. Self-hosted Langfuse is the named upgrade.
 
 | SLO | Target | Alert |
@@ -3736,6 +3738,13 @@ original texts are preserved.
   with explicit workspace predicates (ADR-017).
 
 Recorded in `docs/tickets/00_MANIFEST.md` § Spec amendments applied; chain rows 59–93 with 85a/88a (round 3).
+
+**Amendment note — 2027-01-02 (ADR-142; operator ruling of the same date).**
+
+- **§13.5 (run start, gate resume).** The sandbox node pool may be empty, and the first Review after a quiet spell
+  then waits for a new node. Such a start may take up to 5 minutes. It is measured on its own, weekly
+  (`run_start_from_zero_latency_p95_s` ≤ 300), and does not page. For a start that finds a node, p95 ≤ 45 s and
+  p95 ≤ 60 s stand, with their alerts. The 15-minute limit on a run that never starts is unchanged.
 
 ### A.10 REQ-OBJ (design/15 — object model, round 2; added v0.3)
 

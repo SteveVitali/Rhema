@@ -825,6 +825,7 @@ export const DOM_CONTRACT: Record<DomContractSurface, readonly DomContractEntry[
     a("data-phase", "conditional", "ui/run-card.tsx + ide feed patch"),
     a("data-phase-status", "conditional", "ui/run-card + run-report + feed patch"),
     a("data-waiting-gate", "conditional", "ui/run-card.tsx"),
+    a("data-run-starting", "conditional", "ui/run-card.tsx", "R8COST.3 — waiting for a machine"),
     a("data-provisional", "conditional", "ui/run-card + findings", "cost-provisional flag"),
     a("data-decision", "conditional", "ui/gate-card + decisions + run-card"),
     a("data-run-report", "conditional", "ui/run-card + run-report", "report link/root"),

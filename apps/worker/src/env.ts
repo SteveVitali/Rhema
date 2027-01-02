@@ -123,6 +123,12 @@ export interface WorkerEnv {
    */
   readonly calibrationPresetCutover?: Date;
   readonly calibrationResearchAfter?: Date;
+  /**
+   * R8COST.3 (ADR-142) — the sandbox pool can be empty (`RUN_POOL_SCALES_TO_ZERO=true`, from the stage fact),
+   * so the SLO probes judge a start that may have waited for a new machine apart. Anything else ⇒ false: the
+   * normal start targets apply to every start.
+   */
+  readonly runPoolScalesToZero: boolean;
 }
 
 /** Parse an optional ISO-8601 env var into a Date; a malformed value is ignored (never crashes boot). */
@@ -215,6 +221,7 @@ export function readWorkerEnv(): WorkerEnv {
       : {}),
     // ECON.1 — the metered-debit flag (default committed; ADR-031).
     debitMode: parseDebitMode(process.env.DEBIT_MODE),
+    runPoolScalesToZero: process.env.RUN_POOL_SCALES_TO_ZERO === "true",
     ...(process.env.CONVERT_JOB ? { convertJob: process.env.CONVERT_JOB } : {}),
     ...(process.env.CONVERT_JOB_ROOT ? { convertJobRoot: process.env.CONVERT_JOB_ROOT } : {}),
   };

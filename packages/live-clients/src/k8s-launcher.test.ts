@@ -13,7 +13,9 @@ import {
   kubeName,
   runJobName,
   runSecretName,
+  SAFE_TO_EVICT_ANNOTATION,
   HARNESS_GID,
+  HARNESS_UID,
   HARNESS_SECRET_MOUNT,
   RUN_TASK_APPARMOR_PROFILE,
   RUN_TOKEN_FILE,
@@ -139,6 +141,64 @@ describe("buildRunTaskJobManifest", () => {
     const secretVol = volumes.find((v) => v.name === "harness-secrets")!;
     expect(secretVol.secret).toMatchObject({ secretName: runSecretName(spec), defaultMode: 0o440 });
     expect((volumes.find((v) => v.name === "work")!.emptyDir as { medium: string }).medium).toBe("Memory");
+  });
+});
+
+// R8COST.3 (ADR-142) — the pool can be empty, so the pod must survive being first onto a new node.
+describe("buildRunTaskJobManifest — the scale-to-zero pool", () => {
+  type Container = {
+    name: string;
+    image: string;
+    imagePullPolicy: string;
+    command: string[];
+    env?: unknown;
+    volumeMounts?: unknown;
+    securityContext: Record<string, unknown>;
+  };
+  const template = (cfg: GkeLauncherConfig = config) =>
+    buildRunTaskJobManifest(cfg, spec).spec.template as {
+      metadata: { annotations: Record<string, string> };
+      spec: { initContainers: Container[]; containers: Container[] };
+    };
+
+  it("tells the autoscaler never to evict the run pod", () => {
+    expect(template().metadata.annotations).toEqual({ [SAFE_TO_EVICT_ANNOTATION]: "false" });
+  });
+
+  it("waits for DNS and Workload Identity first, on the run image the node already needs", () => {
+    const { initContainers, containers } = template().spec;
+    expect(initContainers.map((c) => c.name)).toEqual(["wait-for-node"]);
+    expect(initContainers[0]!.image).toBe(containers[0]!.image);
+    expect(initContainers[0]!.imagePullPolicy).toBe("IfNotPresent");
+    expect(initContainers[0]!.command.slice(-3)).toEqual([
+      GCE_METADATA_TOKEN_URL,
+      "api.internal",
+      "storage.googleapis.com",
+    ]);
+  });
+
+  it("gives the wait less than the harness has: no root, no capabilities, no mounts, no run secrets", () => {
+    const wait = template().spec.initContainers[0]!;
+    expect(wait.securityContext).toEqual({
+      runAsNonRoot: true,
+      runAsUser: HARNESS_UID,
+      runAsGroup: HARNESS_GID,
+      readOnlyRootFilesystem: true,
+      allowPrivilegeEscalation: false,
+      capabilities: { drop: ["ALL"] },
+      appArmorProfile: { type: "Localhost", localhostProfile: RUN_TASK_APPARMOR_PROFILE },
+    });
+    expect(wait.volumeMounts).toBeUndefined();
+    expect(wait.env).toBeUndefined();
+    expect(JSON.stringify(wait)).not.toContain(spec.runToken);
+    expect(JSON.stringify(wait)).not.toContain(spec.proxyCredential);
+  });
+
+  it("keeps both containers on one AppArmor profile when deploy config overrides it", () => {
+    const { initContainers, containers } = template({ ...config, appArmor: { type: "RuntimeDefault" } }).spec;
+    for (const c of [initContainers[0]!, containers[0]!]) {
+      expect(c.securityContext.appArmorProfile).toEqual({ type: "RuntimeDefault" });
+    }
   });
 });
 

@@ -59,3 +59,18 @@ describe("readWorkerEnv — the ingest key after the walkthrough retirement (R7C
     expect(readWorkerEnv().ingestModelKeySecret).toBeUndefined();
   });
 });
+
+describe("readWorkerEnv — the sandbox pool posture (R8COST.3)", () => {
+  afterEach(() => {
+    delete process.env.RUN_POOL_SCALES_TO_ZERO;
+  });
+
+  it("is on only for the exact value the stage fact sends; otherwise the normal start targets apply", () => {
+    setEnv({});
+    expect(readWorkerEnv().runPoolScalesToZero).toBe(false);
+    process.env.RUN_POOL_SCALES_TO_ZERO = "true";
+    expect(readWorkerEnv().runPoolScalesToZero).toBe(true);
+    process.env.RUN_POOL_SCALES_TO_ZERO = "1";
+    expect(readWorkerEnv().runPoolScalesToZero).toBe(false);
+  });
+});

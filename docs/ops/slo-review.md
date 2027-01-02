@@ -43,6 +43,21 @@ Recorded for the launch checklist (P1.22). This file IS the REQ-ARCH-34 record.
 | API availability | Cloud Monitoring request SLI + `Slo` resource — `infra/pulumi/monitoring.ts` |
 | Cost drift | `usage.reconcile` nightly → alertSink — `apps/worker/src/billing-jobs.ts` |
 
+> **2027-01-02 — starts from an empty sandbox pool are an exception (ADR-142).** On prod the sandbox node is
+> removed after three hours without a Review, and the next Review waits for a new one. The operator accepted
+> 2 to 5 minutes for that wait. Where the pool scales to zero:
+>
+> - `run_start_latency_p95_s` and `gate_resume_latency_p95_s` keep their targets (45 s, 60 s) and alert
+>   thresholds (90 s, 120 s), and read only the starts that were sure to find a node: some run was `running`
+>   within the three hours before.
+> - Every other start goes to a new weekly reading, `run_start_from_zero_latency_p95_s`, with a limit of 300 s.
+>   A weekly breach is a finding like any other. It never pages.
+> - A start that fails pages through the "run failed to start" alert, whatever the pool was doing.
+>
+> With little traffic most starts will be in the second group, so an `empty` reading of the first two is normal.
+> The split is conservative: a start soon after a deploy or node upgrade may have found a node and still be
+> counted as a start from zero.
+
 ## Incidents
 
 Every breach that pages is recorded in `docs/build/LEDGER.md` OPEN FINDINGS until the budget recovers,

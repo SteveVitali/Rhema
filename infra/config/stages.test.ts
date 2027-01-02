@@ -267,11 +267,61 @@ describe("R8COST.1 cost facts (2026-12-03 audit — budget alert + run-task boot
   });
 
   it("prod's run-task node boot disk is 40 GiB (16 GiB measured used); non-prod keeps GKE's default", () => {
-    expect(STAGES.prod.runTaskNodeDiskSizeGb).toBe(40);
+    expect(STAGES.prod.runTaskCluster.diskSizeGb).toBe(40);
     // headroom floor: never below 2× the measured 16 GiB rootfs use
-    expect(STAGES.prod.runTaskNodeDiskSizeGb).toBeGreaterThanOrEqual(32);
-    expect(STAGES.dev.runTaskNodeDiskSizeGb).toBeUndefined();
-    expect(STAGES.preview.runTaskNodeDiskSizeGb).toBeUndefined();
+    expect(STAGES.prod.runTaskCluster.diskSizeGb).toBeGreaterThanOrEqual(32);
+    expect(STAGES.dev.runTaskCluster.diskSizeGb).toBeUndefined();
+    expect(STAGES.preview.runTaskCluster.diskSizeGb).toBeUndefined();
+  });
+});
+
+describe("R8COST.3 sandbox pool on demand (ADR-142)", () => {
+  it("prod's pool is zonal, e2-medium, and GKE sizes it between 0 and 1", () => {
+    expect(STAGES.prod.runTaskCluster).toEqual({
+      zonal: true,
+      machineType: "e2-medium",
+      diskSizeGb: 40,
+      autoscale: { minNodes: 0, maxNodes: 1 },
+    });
+    // prod follows its release channel; 1.37 is a manual upgrade, never a Pulumi input
+    expect(STAGES.prod.gkeVersion).toBeUndefined();
+  });
+
+  it("dev and previews keep one always-on node per zone, and only a zonal pool autoscales", () => {
+    for (const kind of ["dev", "preview"] as const) {
+      expect(STAGES[kind].runTaskCluster).toEqual({ zonal: false, machineType: "e2-standard-2" });
+      expect(STAGES[kind].gkeVersion).toBeUndefined();
+    }
+    // GKE applies the limits per zone, so a regional pool's "max 1" would mean one node in each zone
+    for (const cfg of Object.values(STAGES)) {
+      if (cfg.runTaskCluster.autoscale) expect(cfg.runTaskCluster.zonal).toBe(true);
+    }
+  });
+
+  it("a preview can take prod's whole shape and pin a GKE version", () => {
+    const cfg = withPostureOverrides(STAGES.preview, {
+      runTaskPoolShape: "prod",
+      gkeVersion: "1.37.3-gke.1303000",
+    });
+    expect(cfg.runTaskCluster).toBe(STAGES.prod.runTaskCluster);
+    expect(cfg.gkeVersion).toBe("1.37.3-gke.1303000");
+    // nothing else of prod's comes with it
+    expect(cfg.kind).toBe("preview");
+    expect(cfg.maxUsdPerRun).toBe(STAGES.preview.maxUsdPerRun);
+    expect(withPostureOverrides(STAGES.preview, {}).runTaskCluster).toBe(STAGES.preview.runTaskCluster);
+  });
+
+  it("prod and dev refuse both keys; a typo never silently keeps the preview shape", () => {
+    for (const kind of ["prod", "dev"] as const) {
+      expect(() => withPostureOverrides(STAGES[kind], { runTaskPoolShape: "prod" })).toThrow(/refused on/);
+      expect(() => withPostureOverrides(STAGES[kind], { gkeVersion: "1.37.3-gke.1303000" })).toThrow(/refused on/);
+    }
+    expect(() =>
+      withPostureOverrides(STAGES.preview, { runTaskPoolShape: "Prod" as unknown as "prod" }),
+    ).toThrow(/must be "prod"/);
+    for (const bad of ["1.37", "latest", "1.37.3"]) {
+      expect(() => withPostureOverrides(STAGES.preview, { gkeVersion: bad })).toThrow(/full GKE version/);
+    }
   });
 });
 

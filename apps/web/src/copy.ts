@@ -1795,6 +1795,8 @@ export const COPY = {
     liveFeed: "Live feed",
     queueFmt: "{n} in line — starts when the run ahead finishes",
     estimateLineFmt: "{actual} cr spent · est. {est}",
+    startingFmt: "Getting a machine ready. This can take up to {n} minutes.",
+    startingUncharged: "Nothing has been charged yet.",
     pausedFmt: "Paused after phase {done} of {total}",
     partialFmt: "Finished in part — {done} of {total} phases done; the work so far is kept",
     waitingGateFmt: "Waiting on you — {kind}",

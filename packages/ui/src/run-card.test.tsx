@@ -103,6 +103,29 @@ describe("RunCard — the six §5.5 states (P1.05; REQ-IDE-11/12)", () => {
     expect(r).toContain("data-run-note"); // the note field is its own form
   });
 
+  it("a run waiting for its machine says so, and claims nothing was charged only when nothing was (R8COST.3)", () => {
+    const starting: RunCardLabels = {
+      ...P105_LABELS,
+      startingLabel: (uncharged) => `Getting a machine ready.${uncharged ? " Nothing charged." : ""}`,
+    };
+    const line = (over: Partial<Parameters<typeof view>[0]>) =>
+      renderToStaticMarkup(
+        <RunCard view={view({ state: "provisioning", ...over } as Parameters<typeof view>[0])} labels={starting} />,
+      ).match(/<p data-run-starting[^>]*>([^<]*)<\/p>/)?.[1];
+    const fresh = PHASES.map((p) => ({ key: p.key, ordinal: p.ordinal, status: "pending" as const }));
+
+    expect(line({ phases: fresh, spentCredits: 0 })).toBe("Getting a machine ready. Nothing charged.");
+    // resuming after an approval: a finished phase is already charged, whatever the meter reads
+    expect(line({ spentCredits: 412 })).toBe("Getting a machine ready.");
+    expect(line({ spentCredits: 0 })).toBe("Getting a machine ready.");
+    // restarted inside its first phase: no phase finished, but credits are spent
+    expect(line({ phases: fresh, spentCredits: 3 })).toBe("Getting a machine ready.");
+    // only while it waits
+    for (const state of ["queued", "running", "waiting_gate", "failed"] as const) {
+      expect(line({ state, phases: fresh, spentCredits: 0 })).toBeUndefined();
+    }
+  });
+
   it("waiting_gate distinguishes the steering park (paused → Resume/Stop) from a real gate wait", () => {
     const parked = renderToStaticMarkup(
       <RunCard

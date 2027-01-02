@@ -139,8 +139,10 @@ for (const pool of gkePools) {
   const n = pool.initialNodeCount ?? 1;
   const sh = shared(mt);
   const gb = Number(pool.config.diskSizeGb ?? 100);
+  // R8COST.3 — a pool that empties when idle costs at most this.
+  const atMost = pool.autoscaling?.enabled && !pool.autoscaling.minNodeCount ? " — at most, scales to zero" : "";
   lines.push({
-    service: `GKE node ${mt} ×${n} (+${gb}GB pd)`,
+    service: `GKE node ${mt} ×${n} (+${gb}GB pd)${atMost}`,
     usdMonth: (e2c.usd * sh.c + e2r.usd * sh.r) * HOURS * n + (pdStd.usd ?? 0) * gb * n,
     src: [e2c.sku, e2r.sku, `${pdStd.sku} ×${gb}GB`],
   });

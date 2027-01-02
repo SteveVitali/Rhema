@@ -849,6 +849,11 @@ has exactly one owner.
 
 ## Spec amendments applied
 
+- **2027-01-02 (346_R8COST.3 — §13.5 run start and gate resume):** dated note on `docs/rhema-design-spec.md` §13.5 and
+  Appendix A.9. A start from an empty sandbox pool may take up to 5 minutes and is measured apart, weekly; the 45 s
+  and 60 s targets and their alerts are unchanged for every other start. Operator ruling `GD-SANDBOX-DEMAND.R8`.
+  **(ADR-142)**
+
 - **2026-11-11 (205_R6REC.2 — round-6 spec fold-back, REQ-TAIL-3):** the signed round-6 launch
   posture folded into `docs/rhema-design-spec.md` — status-line 2026-10-20 entry added (ADR-111:
   launch decoupled from G2 + §17 Phase-1 exit amended; ADR-112: external pen test → post-launch
@@ -1354,3 +1359,4 @@ HEAD
 | 343 | `343_R6FIX.60__failed-start-refunds.md` | post-handoff | **run-time insert** — a run that dies in `provisioning` (launch-SLO timeout or three failed launches) now gets the full failed-run settle: debits refunded, hold released, metered gap absorbed, failed notice queued; deployed re-proof `D-R6FIX.60-1` | — |
 | 344 | `344_R6FIX.61__parked-sweep-live-hold.md` | post-handoff | **run-time insert** — F-R6FIX.60-1: the parked-run sweep re-reads each run under lock, so a run whose gate was just approved keeps its hold (and one parked again at a new gate is not cancelled) | — |
 | 345 | `345_R6FIX.62__ws-8-23-4.md` | post-handoff | **run-time insert** — ws 8.23.1 → 8.23.4 clears four high advisories, two of which failed the dependency-advisory gate on every PR; deployed proof `D-R6FIX.62-1` | — |
+| 346 | `346_R8COST.3__sandbox-on-demand.md` | post-handoff | **run-time insert** — the prod sandbox node pool scales 0 to 1, and a Review waits for a new node before it starts; slow starts from an empty pool are an exception to the 45 s target (ADR-142); preview proof `D-R8COST.3-1`, prod apply `D-R8COST.3-2` | — |

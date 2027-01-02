@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createOrchestratorTestDb, seedGate, seedProject, seedRun, type OrchestratorTestDb } from "./testing/pg.js";
-import { probeSlos, sloWeeklyReview, SLO_SIGNALS } from "./slo.js";
+import { probeSlos, sloSignals, sloWeeklyReview, SLO_SIGNALS } from "./slo.js";
 
 // P1.22 W9 — the §13.5 SLO probe (REQ-ARCH-34): every signal is either probed against real rows, marked
 // measured_elsewhere, or named-unmeasured — never fabricated. These tests run the probes on the migrated
@@ -501,5 +501,102 @@ describe("sloWeeklyReview — the REQ-ARCH-34 weekly readout (SLO.1)", () => {
     expect(readings.filter((r) => r.status === "unmeasured").map((r) => r.key).sort()).toEqual(
       ["api_availability_monthly_pct", "cost_drift_pct_nightly"].sort(),
     );
+  });
+});
+
+// R8COST.3 (ADR-142) — where the sandbox pool scales to zero, a start that may have waited for a new machine is
+// judged apart: it leaves the paging signals and gets its own weekly reading. "Warm" = some run was `running`
+// inside the cluster's three-hour scale-to-zero delay.
+describe("a sandbox pool that scales to zero", () => {
+  const zero = { poolScalesToZero: true };
+  const NOW = Date.now();
+  const ago = (seconds: number) => new Date(NOW - seconds * 1000);
+  const HOUR = 3600;
+  let seq = 0;
+
+  async function state(runId: string, to: string, at: Date) {
+    await db.client.query(
+      `insert into run_events (run_id, seq, workspace_id, day, type, payload, density, at)
+       select id, $2, workspace_id, ($3::timestamptz)::date, 'run.state_changed', $4::jsonb, 'normal', $3::timestamptz
+         from runs where id = $1`,
+      [runId, ++seq, at, JSON.stringify({ to })],
+    );
+  }
+  const run = (runId: string, ws = seed) =>
+    seedRun(db, { runId, workspaceId: ws.workspaceId, projectId: ws.projectId, state: "running" });
+
+  /** run1 waited 200 s for a machine; it started ten minutes ago. */
+  async function slowStart() {
+    await run("run1");
+    await state("run1", "queued", ago(800));
+    await state("run1", "running", ago(600));
+  }
+
+  it("a 200 s start after a quiet spell never pages; the weekly review reads it against five minutes", async () => {
+    await slowStart();
+    expect(reading(await probeSlos(db.client, zero), "run_start_latency_p95_s").status).toBe("empty");
+    const weekly = await sloWeeklyReview(db.client, zero);
+    expect(reading(weekly, "run_start_latency_p95_s").status).toBe("empty");
+    expect(reading(weekly, "run_start_from_zero_latency_p95_s")).toMatchObject({ status: "ok", value: 200 });
+  });
+
+  it("the same start still pages where a node is always up", async () => {
+    await slowStart();
+    expect(reading(await probeSlos(db.client), "run_start_latency_p95_s")).toMatchObject({ status: "breach", value: 200 });
+  });
+
+  it("a slow start with a node up pages as before: another run was running inside the delay", async () => {
+    await slowStart();
+    await run("run0");
+    await state("run0", "running", ago(5 * HOUR));
+    await state("run0", "completed", ago(2 * HOUR));
+    expect(reading(await probeSlos(db.client, zero), "run_start_latency_p95_s")).toMatchObject({ status: "breach", value: 200 });
+    const weekly = await sloWeeklyReview(db.client, zero);
+    // run0 itself was never queued in this window, so nothing is left for the from-zero reading
+    expect(reading(weekly, "run_start_from_zero_latency_p95_s").status).toBe("empty");
+  });
+
+  it("a run that ended before the delay does not count as a node", async () => {
+    await slowStart();
+    await run("run0");
+    await state("run0", "running", ago(5 * HOUR));
+    await state("run0", "completed", ago(4 * HOUR));
+    expect(reading(await probeSlos(db.client, zero), "run_start_latency_p95_s").status).toBe("empty");
+  });
+
+  it("a test tenant's run keeps the node up too, though its own latency never counts", async () => {
+    await slowStart();
+    const other = await seedProject(db, { draftN: 1, workspaceId: "ws_test", projectId: "prj_test" });
+    await db.client.query(`update workspaces set is_test = true where id = $1`, [other.workspaceId]);
+    await run("run_t", other);
+    await state("run_t", "running", ago(1 * HOUR));
+    expect(reading(await probeSlos(db.client, zero), "run_start_latency_p95_s").status).toBe("breach");
+  });
+
+  it("an approval after a long wait resumes from zero; one inside the delay keeps the 60 s target", async () => {
+    await run("run1");
+    await state("run1", "running", ago(9 * HOUR));
+    await state("run1", "waiting_gate", ago(8 * HOUR));
+    await seedGate(db, { gateId: "g1", runId: "run1", kind: "confirm_cost", onExpiry: "cancel", openedAt: ago(8 * HOUR) });
+    await db.client.query(`update gates set resolved_at = $1 where id = 'g1'`, [ago(800)]);
+    await state("run1", "queued", ago(800));
+    await state("run1", "running", ago(600));
+    expect(reading(await probeSlos(db.client, zero), "gate_resume_latency_p95_s").status).toBe("empty");
+    expect(reading(await sloWeeklyReview(db.client, zero), "run_start_from_zero_latency_p95_s").value).toBe(200);
+
+    await db.client.query(`update run_events set at = $1 where payload->>'to' = 'waiting_gate'`, [ago(2 * HOUR)]);
+    expect(reading(await probeSlos(db.client, zero), "gate_resume_latency_p95_s")).toMatchObject({ status: "breach", value: 200 });
+  });
+
+  it("keeps every target and threshold, and adds only a weekly reading that cannot page", async () => {
+    const extra = sloSignals(zero).slice(SLO_SIGNALS.length);
+    expect(extra.map((s) => s.key)).toEqual(["run_start_from_zero_latency_p95_s"]);
+    expect(extra[0]!.probe).toBeUndefined();
+    sloSignals(zero).slice(0, SLO_SIGNALS.length).forEach((sig, i) => {
+      const { probe: _p, weeklyProbe: _w, ...rest } = sig;
+      expect(SLO_SIGNALS[i]).toMatchObject(rest);
+    });
+    expect(sloSignals()).toBe(SLO_SIGNALS);
+    expect(reading(await probeSlos(db.client, zero), "run_start_from_zero_latency_p95_s").status).toBe("unmeasured");
   });
 });

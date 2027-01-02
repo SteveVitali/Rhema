@@ -210,12 +210,18 @@ export function createCompute(args: ComputeArgs): Compute {
   // management fee is the lever GCP's free-tier waiver may zero per billing account; a regional
   // cluster multiplies control-plane+node cost. The pre-existing e2 stockout pin keeps non-prod on
   // two zones for a different reason (create-time stockout avoidance, not HA).
+  const pool = cfg.runTaskCluster;
   const gke = new gcp.container.Cluster(name("run-task-gke"), {
     // prod: a ZONAL cluster (`<region>-a`); non-prod: regional (the live dev shape — unchanged).
-    location: cfg.kind === "prod" ? pulumi.interpolate`${region}-a` : region,
+    location: pool.zonal ? pulumi.interpolate`${region}-a` : region,
     // Non-prod pins node zones to avoid a single-zone GCE stockout wedging the whole regional create (a live
     // us-central1-f e2 stockout ERROR'd the cluster in P0.15f Stage B). Prod is deliberately single-zone.
-    ...(cfg.kind !== "prod" ? { nodeLocations: [`${region}-a`, `${region}-c`] } : {}),
+    ...(pool.zonal ? {} : { nodeLocations: [`${region}-a`, `${region}-c`] }),
+    // R8COST.3 — a preview can pin the version prod is about to run. Unset everywhere else: GKE picks the
+    // version from the release channel, and prod's upgrades never go through Pulumi.
+    ...(cfg.gkeVersion
+      ? { minMasterVersion: cfg.gkeVersion, releaseChannel: { channel: "REGULAR" } }
+      : {}),
     network: network.network.id,
     subnetwork: network.subnets["sandbox"].id,
     removeDefaultNodePool: true,
@@ -257,18 +263,26 @@ export function createCompute(args: ComputeArgs): Compute {
     cluster: gke.id,
     // Node pool location tracks the cluster's (a zone on prod, the region elsewhere).
     location: gke.location,
-    // Prod floor: ONE on-demand node (amended 2026-09-17 — budget). Spot stays OFF by default: run
-    // pods must not be preempted mid-run (a spot node's 30s SIGTERM can lose an in-flight run);
-    // it's the documented cost lever if a bigger pool is ever justified.
-    nodeCount: 1,
+    // On-demand nodes, never Spot: a Spot node's 30s SIGTERM would lose an in-flight run.
+    // R8COST.3 (ADR-142) — with `autoscale` GKE owns the node count, so it must not appear here: a count
+    // would put the pool back to that size on every `up`. Never `initialNodeCount` either, which would
+    // REPLACE the pool. Adding `autoscaling` to the live pool is an in-place update.
+    ...(pool.autoscale
+      ? {
+          autoscaling: {
+            minNodeCount: pool.autoscale.minNodes,
+            maxNodeCount: pool.autoscale.maxNodes,
+          },
+        }
+      : { nodeCount: 1 }),
+    ...(cfg.gkeVersion ? { version: cfg.gkeVersion } : {}),
     nodeConfig: {
-      // prod: e2-medium (2 shared vCPU / 4 GiB) — the cheapest machine that still schedules the
-      // baseline run pod (~3 GiB allocatable after kube-system). A Draft>8k Pod request may exceed
-      // it — bump the pool rather than silently unscheduling. non-prod keeps e2-standard-2.
-      machineType: cfg.kind === "prod" ? "e2-medium" : "e2-standard-2",
+      // A Draft>8k Pod request may exceed prod's e2-medium — bump the stage fact rather than silently
+      // unscheduling.
+      machineType: pool.machineType,
       // R8COST.1 — the stage fact sizes the boot disk (prod 40 GiB); unset keeps GKE's default.
       // Must apply IN PLACE: the pool name is load-bearing for the infra/k8s DaemonSets.
-      ...(cfg.runTaskNodeDiskSizeGb ? { diskSizeGb: cfg.runTaskNodeDiskSizeGb } : {}),
+      ...(pool.diskSizeGb ? { diskSizeGb: pool.diskSizeGb } : {}),
       serviceAccount: iam.serviceAccounts["run-task"].email,
       oauthScopes: ["https://www.googleapis.com/auth/cloud-platform"],
       workloadMetadataConfig: { mode: "GKE_METADATA" },
@@ -615,6 +629,8 @@ export function createCompute(args: ComputeArgs): Compute {
     { name: "DEFAULT_CONCURRENCY", value: "25" },
     { name: "RUN_SERVICE_ACCOUNT", value: iam.serviceAccounts["run-task"].email },
     { name: "SANDBOX_NODE_POOL", value: runTaskPool.name },
+    // R8COST.3 (ADR-142) — the SLO probes set starts from an empty pool apart. Unset where a node is always up.
+    ...(pool.autoscale?.minNodes === 0 ? [{ name: "RUN_POOL_SCALES_TO_ZERO", value: "true" }] : []),
     // Cloud Run → GKE auth (D-P0.15e-3): the worker has no in-cluster kubeconfig, so it builds one from the GKE
     // public endpoint + cluster CA + a per-launch metadata OAuth token (its SA has roles/container.developer).
     { name: "GKE_ENDPOINT", value: gke.endpoint },

@@ -8,7 +8,12 @@ import {
   type TimelineLabels,
 } from "@rhema/ui";
 import { claimUrlViews, fetchLogFromRows } from "@rhema/findings-core";
-import { CHECKABLE_CLAIM_KINDS, isDemoSlug, type ClaimKind } from "@rhema/contracts";
+import {
+  CHECKABLE_CLAIM_KINDS,
+  isDemoSlug,
+  RUN_START_FROM_ZERO_MAX_MINUTES,
+  type ClaimKind,
+} from "@rhema/contracts";
 import type { LatestReviewDto } from "@rhema/api-client";
 import { COPY } from "./copy.js";
 import { decisionLine } from "./gate-card.js";
@@ -49,6 +54,9 @@ export const runCardLabels: RunCardLabels = {
   queueLabel: (pos) => fmt(COPY.steer.queueFmt, { n: pos }),
   estimateLabel: (actual, est) =>
     fmt(COPY.steer.estimateLineFmt, { actual: actual.toLocaleString("en-US"), est: est.toLocaleString("en-US") }),
+  startingLabel: (uncharged) =>
+    fmt(COPY.steer.startingFmt, { n: RUN_START_FROM_ZERO_MAX_MINUTES }) +
+    (uncharged ? ` ${COPY.steer.startingUncharged}` : ""),
   pausedLabel: (done, total) => fmt(COPY.steer.pausedFmt, { done, total }),
   partialLabel: (done, total) => fmt(COPY.steer.partialFmt, { done, total }),
   waitingGateLabel: (kind, deadlineAt) =>
