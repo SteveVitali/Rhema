@@ -63,6 +63,11 @@ export interface MonitoringArgs {
    * there — VERIF.2/F-OPS.1-10).
    */
   readonly domains?: StageDomains;
+  /**
+   * R8COST.3 (ADR-142) — the sandbox GKE cluster's name, set only where its pool scales to zero. There a
+   * Review needs GKE to add a machine first, so the autoscaler failing to get one has its own alert.
+   */
+  readonly autoscaledCluster?: pulumi.Input<string>;
 }
 
 /** The §13.5 signals the worker probe measures + logs as `[slo] violation` lines. One policy each. */
@@ -640,6 +645,68 @@ export function createMonitoring(args: MonitoringArgs): {
     alertStrategy: { autoClose: "3600s" },
     enabled: true,
   }, { dependsOn: [workerLaunchFailures] });
+
+  // R8COST.3 (ADR-142) — a start that really failed. The stranded sweep fails a run that is still
+  // `provisioning` after 15 minutes and logs one `provisioning_failed` line (settled, refunded, user
+  // notified). Such a run never reaches `running`, so the start-latency SLO never sees it. Slow starts
+  // from an empty pool succeed inside the limit and never log this line, so they never page.
+  new gcp.monitoring.AlertPolicy(`rhema-${stack}-run-start-failed`, {
+    displayName: `run failed to start — no heartbeat within 15 min (${stack})`,
+    project,
+    combiner: "OR",
+    conditions: [
+      {
+        displayName: "the worker failed a run stuck in provisioning",
+        conditionMatchedLog: { filter: workerLines("provisioning_failed") },
+      },
+    ],
+    documentation: {
+      mimeType: "text/markdown",
+      content:
+        "A Review was created but its sandbox pod never reported in, so the worker failed it and refunded it. " +
+        "Steps: `docs/ops/run-task-pool.md` § A Review did not start.",
+    },
+    notificationChannels: channels,
+    alertStrategy: { notificationRateLimit: { period: "300s" }, autoClose: "3600s" },
+    enabled: true,
+  });
+
+  // R8COST.3 (ADR-142) — GKE could not add the machine a waiting Review needs: a zone stockout, a quota, an
+  // instance that never appeared. It pages before the 15-minute limit fails the run, and only on the
+  // autoscaler's own errors: "nothing to do" decisions and slow but successful scale-ups stay silent.
+  if (args.autoscaledCluster) {
+    new gcp.monitoring.AlertPolicy(`rhema-${stack}-sandbox-no-machine`, {
+      displayName: `sandbox pool cannot get a machine — GKE scale-up error (${stack})`,
+      project,
+      combiner: "OR",
+      conditions: [
+        {
+          displayName: "cluster autoscaler reported scale.up.error.*",
+          conditionMatchedLog: {
+            filter: pulumi
+              .output(args.autoscaledCluster)
+              .apply((cluster) =>
+                [
+                  'resource.type="k8s_cluster"',
+                  `resource.labels.cluster_name="${cluster}"`,
+                  'logName:"container.googleapis.com%2Fcluster-autoscaler-visibility"',
+                  'jsonPayload.resultInfo.results.errorMsg.messageId=~"^scale\\.up\\.error\\."',
+                ].join(" AND "),
+              ),
+          },
+        },
+      ],
+      documentation: {
+        mimeType: "text/markdown",
+        content:
+          "GKE tried to add the sandbox node and failed, so no Review can start. " +
+          "Steps: `docs/ops/run-task-pool.md` § A Review did not start.",
+      },
+      notificationChannels: channels,
+      alertStrategy: { notificationRateLimit: { period: "3600s" }, autoClose: "3600s" },
+      enabled: true,
+    });
+  }
 
   // 2026-12-04 (operator, GCP case 78354140) — the commitment-change tripwire. On 2026-11-17 an
   // automated coding agent bought a 12-month E2 committed-use discount (`rhema-e2-usc1-1yr`) under

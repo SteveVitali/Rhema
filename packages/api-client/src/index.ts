@@ -1193,6 +1193,8 @@ export interface EditorLockDto {
   readonly runId: string;
   readonly kind: "writer" | "reader";
   readonly workflow: string;
+  /** R8COST.3 — the run is still waiting for its machine. Absent from an older api: read as "not waiting". */
+  readonly starting?: true;
 }
 
 /** A finding projected onto the edited head — the rail's "from Review of vN" card. */

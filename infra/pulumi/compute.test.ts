@@ -206,6 +206,54 @@ describe("ADR-138 — the GCP cost trim (GD-COST-TRIM.R7, 2026-11-29)", () => {
   });
 });
 
+describe("R8COST.3 — the sandbox pool runs on demand (ADR-142)", () => {
+  const INDEX_SRC = readFileSync(fileURLToPath(new URL("./index.ts", import.meta.url)), "utf8");
+  const cluster = SRC.slice(
+    SRC.indexOf('new gcp.container.Cluster(name("run-task-gke")'),
+    SRC.indexOf('new gcp.container.NodePool(name("run-task-pool")'),
+  );
+  const pool = SRC.slice(
+    SRC.indexOf('new gcp.container.NodePool(name("run-task-pool")'),
+    SRC.indexOf('new gcp.compute.Firewall(name("proxy-ingress-pods")'),
+  );
+
+  it("an autoscaled pool sends only its limits, so an `up` never puts the node count back", () => {
+    expect(pool).toMatch(/\.\.\.\(pool\.autoscale\s*\? \{\s*autoscaling: \{/);
+    expect(pool).toContain("minNodeCount: pool.autoscale.minNodes");
+    expect(pool).toContain("maxNodeCount: pool.autoscale.maxNodes");
+    expect(pool).toContain(": { nodeCount: 1 }),");
+    expect(pool.match(/nodeCount:/g)).toHaveLength(1);
+  });
+
+  it("never sets a property that replaces the pool — its name selects the node for the DaemonSets", () => {
+    for (const forcesNew of ["initialNodeCount:", "namePrefix:", "maxPodsPerNode:", "replaceOnChanges"]) {
+      expect(pool).not.toContain(forcesNew);
+    }
+    expect(pool).not.toMatch(/^\s{4}name:/m);
+  });
+
+  it("reads zone, machine, disk and limits from one stage fact — no stage ternary left", () => {
+    expect(SRC).toContain("const pool = cfg.runTaskCluster;");
+    expect(cluster).toContain("location: pool.zonal ? pulumi.interpolate`${region}-a` : region");
+    expect(pool).toContain("machineType: pool.machineType");
+    expect(cluster.replace('deletionProtection: cfg.kind === "prod"', "")).not.toContain("cfg.kind ===");
+    expect(pool).not.toContain("cfg.kind");
+  });
+
+  it("a GKE version reaches the program only from the preview-only config key", () => {
+    expect(cluster).toContain("minMasterVersion: cfg.gkeVersion");
+    expect(pool).toContain("...(cfg.gkeVersion ? { version: cfg.gkeVersion } : {})");
+    expect(INDEX_SRC).toContain('rhemaConfig.get("gkeVersion")');
+    expect(INDEX_SRC).toContain('rhemaConfig.get("runTaskPoolShape")');
+  });
+
+  it("tells the worker's SLO probes that the pool can be empty, from the same fact", () => {
+    expect(SRC).toContain(
+      '...(pool.autoscale?.minNodes === 0 ? [{ name: "RUN_POOL_SCALES_TO_ZERO", value: "true" }] : [])',
+    );
+  });
+});
+
 describe("R6HRD.1 — the proxy DSN leaves template metadata for a Secret Manager NAME (F-R6DEP4-2)", () => {
   const INDEX_SRC = readFileSync(fileURLToPath(new URL("./index.ts", import.meta.url)), "utf8");
 

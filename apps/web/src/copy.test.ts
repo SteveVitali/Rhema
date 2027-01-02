@@ -10,9 +10,11 @@ import {
   PHASE_KEYS,
   ARTIFACT_KINDS,
   RUN_STATES,
+  RUN_START_FROM_ZERO_MAX_MINUTES,
   SOURCE_PROVIDER_KEYS,
 } from "@rhema/contracts";
 import { collectCopyStrings } from "./copy.js";
+import { runCardLabels } from "./dossier-labels.js";
 
 // AC4 — the i18n string table lints green against Appendix D.2 (REQ-PROD-6 / REQ-BILL-18). This consumes
 // P0.02's reserved-strings data via @rhema/contracts `lintCopy`, so the canonical vocabulary is enforced over
@@ -241,5 +243,14 @@ describe("copy vocabulary lint (Appendix D.2)", () => {
     expect(keys).toContain("dossier.contradictedTierOneLabel");
     // sanity: the lint would catch a banned word if one were introduced
     expect(lintCopy({ bad: "billed on-demand" }).length).toBeGreaterThan(0);
+  });
+});
+
+// R8COST.3 (ADR-142) — the line on a run that is waiting for its machine.
+describe("the waiting-for-a-machine line", () => {
+  it("names the wait and its limit, and adds the charge note only when told nothing was charged", () => {
+    const wait = `Getting a machine ready. This can take up to ${RUN_START_FROM_ZERO_MAX_MINUTES} minutes.`;
+    expect(runCardLabels.startingLabel?.(true)).toBe(`${wait} Nothing has been charged yet.`);
+    expect(runCardLabels.startingLabel?.(false)).toBe(wait);
   });
 });

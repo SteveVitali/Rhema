@@ -15,7 +15,7 @@
 // the ops webhook. REQ-ARCH-34's weekly-review/breach-pauses-feature-work rule lives in
 // docs/ops/slo-review.md.
 
-import { errorSummary } from "@rhema/contracts";
+import { errorSummary, RUN_START_FROM_ZERO_MAX_MINUTES } from "@rhema/contracts";
 import type { SqlClient } from "./tx.js";
 
 export interface SloSignalDef {
@@ -57,7 +57,8 @@ const NOT_FROM_TEST_RUN = (fk: string) =>
 // `created → queued`, a resume's `waiting_gate → queued`, a reaper requeue's `orphaned → queued` — so
 // each episode is measured from its own enqueue, and a run that sat parked for a day still reports only
 // the seconds of its actual relaunch.
-const RUN_START_EPISODES = (win: string) => `select percentile_cont(0.95) within group (order by start_s)
+// `q` is the episode's enqueue event; `only` narrows the episodes (see `POOL_WARM_AT`).
+const RUN_START_EPISODES = (win: string, only = "true") => `select percentile_cont(0.95) within group (order by start_s)
     from (
       select extract(epoch from (re.at - q.at)) as start_s
         from run_events re
@@ -70,7 +71,40 @@ const RUN_START_EPISODES = (win: string) => `select percentile_cont(0.95) within
        where re.type = 'run.state_changed' and re.payload->>'to' = 'running'
          and re.at > now() - ${win}
          and ${NOT_FROM_TEST_RUN("re.run_id")}
+         and ${only}
     ) starts`;
+
+// SLO.1 — each resolved blocking gate to the run's next `running` (see the signal's note below).
+const GATE_RESUMES = (win: string, only = "true") => `select percentile_cont(0.95) within group (order by resume_s)
+              from (
+                select extract(epoch from (nx.at - g.resolved_at)) as resume_s
+                  from gates g
+                  join lateral (
+                    select e.at from run_events e
+                     where e.run_id = g.run_id and e.type = 'run.state_changed'
+                       and e.payload->>'to' = 'running' and e.at >= g.resolved_at
+                     order by e.at asc limit 1
+                  ) nx on true
+                 where g.resolved_at > now() - ${win}
+                   and g.blocking
+                   and ${NOT_FROM_TEST_RUN("g.run_id")}
+                   and ${only}
+              ) resumes`;
+
+// R8COST.3 (ADR-142) — was the sandbox pool sure to hold a node at time `t`? GKE removes the last node only
+// after the cluster's scale-to-zero delay with no run pod on it, so a run that was `running` at any moment
+// inside that delay proves the node was still there. Any tenant's run counts, test tenants included: the node
+// does not care whose it was. The delay MUST equal the cluster's `--cluster-scale-to-zero-delay`
+// (docs/ops/run-task-pool.md); the look-back adds the 6 h a run pod may live (k8s-launcher.ts).
+const SCALE_TO_ZERO_DELAY = "interval '3 hours'";
+const POOL_WARM_AT = (t: string) => `exists (
+           select 1 from run_events up
+            where up.type = 'run.state_changed' and up.payload->>'to' = 'running'
+              and up.at <= ${t} and up.at > ${t} - ${SCALE_TO_ZERO_DELAY} - interval '6 hours'
+              and not exists (
+                select 1 from run_events down
+                 where down.run_id = up.run_id and down.seq > up.seq and down.type = 'run.state_changed'
+                   and down.at <= ${t} - ${SCALE_TO_ZERO_DELAY}))`;
 
 // SLO.1 — §13.5's success denominator is "completed + failed + system-cancelled": only USER cancels
 // leave the rate. The cancel reason rides the terminal `run.state_changed{to:'cancelled'}` event, and
@@ -136,34 +170,8 @@ export const SLO_SIGNALS: readonly SloSignalDef[] = [
     target: "gate resume latency p95 ≤ 60 s — alert > 120 s",
     comparator: "gt",
     threshold: 120,
-    probe: `select percentile_cont(0.95) within group (order by resume_s)
-              from (
-                select extract(epoch from (nx.at - g.resolved_at)) as resume_s
-                  from gates g
-                  join lateral (
-                    select e.at from run_events e
-                     where e.run_id = g.run_id and e.type = 'run.state_changed'
-                       and e.payload->>'to' = 'running' and e.at >= g.resolved_at
-                     order by e.at asc limit 1
-                  ) nx on true
-                 where g.resolved_at > now() - interval '24 hours'
-                   and g.blocking
-                   and ${NOT_FROM_TEST_RUN("g.run_id")}
-              ) resumes`,
-    weeklyProbe: `select percentile_cont(0.95) within group (order by resume_s)
-              from (
-                select extract(epoch from (nx.at - g.resolved_at)) as resume_s
-                  from gates g
-                  join lateral (
-                    select e.at from run_events e
-                     where e.run_id = g.run_id and e.type = 'run.state_changed'
-                       and e.payload->>'to' = 'running' and e.at >= g.resolved_at
-                     order by e.at asc limit 1
-                  ) nx on true
-                 where g.resolved_at > now() - ${WEEK}
-                   and g.blocking
-                   and ${NOT_FROM_TEST_RUN("g.run_id")}
-              ) resumes`,
+    probe: GATE_RESUMES("interval '24 hours'"),
+    weeklyProbe: GATE_RESUMES(WEEK),
   },
   {
     key: "orphaned_runs",
@@ -366,6 +374,47 @@ export const SLO_SIGNALS: readonly SloSignalDef[] = [
   },
 ];
 
+export interface SloOptions {
+  /** The sandbox pool may be empty when a run starts (the stage fact `runTaskCluster.autoscale.minNodes` is 0). */
+  readonly poolScalesToZero?: boolean;
+}
+
+/**
+ * The signals for a stage. Where the sandbox pool never empties this is `SLO_SIGNALS`, unchanged. Where it
+ * scales to zero (R8COST.3, ADR-142) a start that may have had to wait for a new machine is an accepted
+ * exception to the 45 s and 60 s targets: both latency signals keep their targets and thresholds and read
+ * only the starts that were sure to find a node, and the rest get their own weekly reading. That one has no
+ * alert probe, so a slow start never pages. A start that fails does ("run failed to start" in monitoring.ts).
+ */
+export function sloSignals(opts: SloOptions = {}): readonly SloSignalDef[] {
+  if (!opts.poolScalesToZero) return SLO_SIGNALS;
+  const warmStart = POOL_WARM_AT("q.at");
+  const warmResume = POOL_WARM_AT("g.resolved_at");
+  const warmOnly: Record<string, Pick<SloSignalDef, "probe" | "weeklyProbe">> = {
+    run_start_latency_p95_s: {
+      probe: RUN_START_EPISODES(`${MIN} * 60`, warmStart),
+      weeklyProbe: RUN_START_EPISODES(WEEK, warmStart),
+    },
+    gate_resume_latency_p95_s: {
+      probe: GATE_RESUMES("interval '24 hours'", warmResume),
+      weeklyProbe: GATE_RESUMES(WEEK, warmResume),
+    },
+  };
+  const maxS = RUN_START_FROM_ZERO_MAX_MINUTES * 60;
+  return [
+    ...SLO_SIGNALS.map((sig) => ({ ...sig, ...warmOnly[sig.key] })),
+    {
+      key: "run_start_from_zero_latency_p95_s",
+      target: `run start latency from an empty sandbox pool (queued → running, resumes included) p95 ≤ ${maxS} s`,
+      comparator: "gt",
+      threshold: maxS,
+      weeklyProbe: RUN_START_EPISODES(WEEK, `not ${warmStart}`),
+      unmeasuredReason:
+        "read by the weekly review only: waiting for a new machine is an accepted exception (ADR-142), so it never pages",
+    },
+  ];
+}
+
 export interface SloReading {
   readonly key: string;
   readonly target: string;
@@ -383,8 +432,8 @@ export interface SloReading {
  * Run every probed SLO signal once. A signal whose probe returns no rows or NULL reads `empty` (no data in
  * the window — never a breach, never fabricated). Unmeasured signals read `unmeasured` with the reason.
  */
-export async function probeSlos(system: SqlClient): Promise<SloReading[]> {
-  return runProbes(system, (sig) => sig.probe);
+export async function probeSlos(system: SqlClient, opts?: SloOptions): Promise<SloReading[]> {
+  return runProbes(system, sloSignals(opts), (sig) => sig.probe);
 }
 
 /**
@@ -396,13 +445,17 @@ export async function probeSlos(system: SqlClient): Promise<SloReading[]> {
  * Status semantics are identical to `probeSlos` — a weekly `breach` is a budget-breach finding, an
  * `empty`/`unmeasured`/`error` is reported honestly, never skipped.
  */
-export async function sloWeeklyReview(system: SqlClient): Promise<SloReading[]> {
-  return runProbes(system, (sig) => sig.weeklyProbe ?? sig.probe);
+export async function sloWeeklyReview(system: SqlClient, opts?: SloOptions): Promise<SloReading[]> {
+  return runProbes(system, sloSignals(opts), (sig) => sig.weeklyProbe ?? sig.probe);
 }
 
-async function runProbes(system: SqlClient, sqlOf: (sig: SloSignalDef) => string | undefined): Promise<SloReading[]> {
+async function runProbes(
+  system: SqlClient,
+  signals: readonly SloSignalDef[],
+  sqlOf: (sig: SloSignalDef) => string | undefined,
+): Promise<SloReading[]> {
   const readings: SloReading[] = [];
-  for (const sig of SLO_SIGNALS) {
+  for (const sig of signals) {
     const sql = sqlOf(sig);
     if (!sql) {
       readings.push({

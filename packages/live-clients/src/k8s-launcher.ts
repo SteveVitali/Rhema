@@ -10,6 +10,7 @@
 // wiring is testable with fakes. The live binding loads the default in-cluster/kubeconfig via `@kubernetes/client-node`.
 
 import type { JobLauncher, JobSpec } from "@rhema/orchestrator";
+import { nodeReadyCommand } from "./node-ready.js";
 
 /** The two-uid image contract (ledger M11): harness holds the token; the agent runs the SDK with no secrets. */
 export const HARNESS_UID = 10001;
@@ -141,6 +142,15 @@ export function buildRunTaskSecretManifest(config: GkeLauncherConfig, spec: JobS
   };
 }
 
+/**
+ * R8COST.3 — tells the cluster autoscaler never to remove the node under a run pod. A Job pod is otherwise
+ * evictable, and an evicted Review is a failed Review: the Job is never restarted.
+ */
+export const SAFE_TO_EVICT_ANNOTATION = "cluster-autoscaler.kubernetes.io/safe-to-evict";
+
+/** The init container that waits for a new node's DNS and Workload Identity (node-ready.ts). */
+export const NODE_READY_CONTAINER = "wait-for-node";
+
 /** Build the two-uid run-task Job manifest for a run attempt. */
 export function buildRunTaskJobManifest(config: GkeLauncherConfig, spec: JobSpec): KubeJobManifest {
   const name = runJobName(spec);
@@ -169,6 +179,20 @@ export function buildRunTaskJobManifest(config: GkeLauncherConfig, spec: JobSpec
   ];
   if (spec.projectId) env.push({ name: "PROJECT_ID", value: spec.projectId });
 
+  // SEC.3 — Localhost confinement, not the DEF.1 unconfinement: `rhema-run-task` allows exactly the scoped
+  // runner's sequence (propagation-private on /, the /work tmpfs overmount, the stash→scoped ro binds) and
+  // denies every other mount — F-StageB-5's runtime-default denial is preserved for out-of-scope ops. The
+  // profile is loaded on every sandbox node by the apparmor-loader DaemonSet; `type`/`localhostProfile` come
+  // from deploy config so a rollback is a config flip, never a code revert. Both containers run under it.
+  const appArmorProfile = config.appArmor
+    ? {
+        type: config.appArmor.type,
+        ...(config.appArmor.localhostProfile
+          ? { localhostProfile: config.appArmor.localhostProfile }
+          : {}),
+      }
+    : { type: "Localhost", localhostProfile: RUN_TASK_APPARMOR_PROFILE };
+
   return {
     apiVersion: "batch/v1",
     kind: "Job",
@@ -179,7 +203,7 @@ export function buildRunTaskJobManifest(config: GkeLauncherConfig, spec: JobSpec
       ttlSecondsAfterFinished: config.ttlSecondsAfterFinished ?? 3600,
       activeDeadlineSeconds: config.activeDeadlineSeconds ?? 6 * 3600,
       template: {
-        metadata: { labels },
+        metadata: { labels, annotations: { [SAFE_TO_EVICT_ANNOTATION]: "false" } },
         spec: {
           restartPolicy: "Never",
           serviceAccountName: config.kubeServiceAccount,
@@ -189,6 +213,29 @@ export function buildRunTaskJobManifest(config: GkeLauncherConfig, spec: JobSpec
           securityContext: { fsGroup: HARNESS_GID },
           // pin the pod to the isolated sandbox node pool (no Cloud NAT / no default route — REQ-ARCH-2).
           nodeSelector: { "cloud.google.com/gke-nodepool": config.sandboxNodePool },
+          // R8COST.3 — the pool can be empty, so this pod may be first onto a new node: hold the harness back
+          // until the node's DNS and Workload Identity answer. Same image (nothing else to pull), the harness
+          // uid, the same AppArmor profile, no capabilities and no mounts, so it never sees the run's secrets.
+          initContainers: [
+            {
+              name: NODE_READY_CONTAINER,
+              image,
+              imagePullPolicy: "IfNotPresent",
+              command: nodeReadyCommand(
+                [new URL(config.internalApiUrl).hostname, "storage.googleapis.com"],
+                GCE_METADATA_TOKEN_URL,
+              ),
+              securityContext: {
+                runAsNonRoot: true,
+                runAsUser: HARNESS_UID,
+                runAsGroup: HARNESS_GID,
+                readOnlyRootFilesystem: true,
+                allowPrivilegeEscalation: false,
+                capabilities: { drop: ["ALL"] },
+                appArmorProfile,
+              },
+            },
+          ],
           containers: [
             {
               name: "run-task",
@@ -207,20 +254,7 @@ export function buildRunTaskJobManifest(config: GkeLauncherConfig, spec: JobSpec
               // caps the privilege-drop + mount isolation need.
               securityContext: {
                 readOnlyRootFilesystem: true,
-                // SEC.3 — Localhost confinement, not the DEF.1 unconfinement: `rhema-run-task` allows
-                // exactly the scoped runner's sequence (propagation-private on /, the /work tmpfs
-                // overmount, the stash→scoped ro binds) and denies every other mount — F-StageB-5's
-                // runtime-default denial is preserved for out-of-scope ops. The profile is loaded on
-                // every sandbox node by the apparmor-loader DaemonSet; `type`/`localhostProfile` come
-                // from deploy config so a rollback is a config flip, never a code revert.
-                appArmorProfile: config.appArmor
-                  ? {
-                      type: config.appArmor.type,
-                      ...(config.appArmor.localhostProfile
-                        ? { localhostProfile: config.appArmor.localhostProfile }
-                        : {}),
-                    }
-                  : { type: "Localhost", localhostProfile: RUN_TASK_APPARMOR_PROFILE },
+                appArmorProfile,
                 capabilities: {
                   // SETUID/SETGID: the harness→agent uid drop (setpriv). SYS_ADMIN: unshare/mount the input-
                   // scoped subagent namespaces (§12.6). SYS_CHROOT: the scoped-runner chroot.

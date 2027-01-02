@@ -196,6 +196,19 @@ describe("the Page — /p/:project/v/:v SSR (P1.02; the forced-SSR phone arm —
     expect(html).toContain('action="/p/the-piece/edit/d_2/cancel-run"');
   });
 
+  it("a run that waits for its machine says so in the banner, whether it will read or write (R8COST.3)", async () => {
+    for (const kind of ["reader", "writer"] as const) {
+      const waiting: EditorDocDto = { ...DOC, lock: { runId: "run_5", kind, workflow: "review", starting: true } };
+      const app = createWebApp(makeDeps({ getEditorDoc: async () => waiting }));
+      const html = await (await app.request("/p/the-piece/v/working", PHONE)).text();
+      expect(html).toContain('data-locked="1"');
+      expect(html).toContain(
+        "<span data-page-banner-text=\"true\">Getting a machine ready. This can take up to 5 minutes. Editing is locked until the run finishes.</span>",
+      );
+      expect(html).not.toContain("A review run is");
+    }
+  });
+
   it("a PHONE request on a non-showcase row stamps the phone cause — the same REQ-ED-12 verdict, different trigger", async () => {
     const app = createWebApp(makeDeps({ listProjects: async () => SPA_PROJECTS }));
     const res = await app.request("/p/the-piece/v/working", {

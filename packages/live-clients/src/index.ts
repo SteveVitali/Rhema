@@ -10,5 +10,6 @@ export * from "./event-bus.js";
 export * from "./throttle-store.js";
 export * from "./queue.js";
 export * from "./k8s-launcher.js";
+export * from "./node-ready.js";
 export * from "./secret-manager.js";
 export * from "./ingest.js";

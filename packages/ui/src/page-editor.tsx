@@ -17,6 +17,8 @@ export interface PageLockView {
   readonly runId: string;
   readonly kind: "writer" | "reader";
   readonly workflow: string;
+  /** R8COST.3 — the run still waits for its machine: the banner says that instead of reading/writing. */
+  readonly starting?: true;
 }
 
 /** One projected finding on the Page's rail (the api's EditorFindingDto, pre-shaped). The `anchor`
@@ -58,6 +60,8 @@ export interface PageEditorLabels {
   readonly forkFmt: string;
   readonly writerLockText: (workflow: string) => string;
   readonly readerLockText: (workflow: string) => string;
+  /** R8COST.3 — either lock while its run waits for a machine. */
+  readonly startingLockText: string;
   readonly cancelRun: string;
   readonly findingsHeading: string;
   readonly wholePiece: string;

@@ -82,6 +82,11 @@ export interface RunCardLabels {
   readonly queueLabel?: (position: number) => string;
   /** the completed card's actual-vs-estimate line, e.g. "412 cr spent · est. 1,240". */
   readonly estimateLabel?: (actual: number, estimate: number) => string;
+  /**
+   * R8COST.3 — the line on a run that is waiting for its machine. `uncharged` is true only when no phase has
+   * finished and no credits are spent, so a resumed run never claims that nothing was charged.
+   */
+  readonly startingLabel?: (uncharged: boolean) => string;
   /** the steering-park line, e.g. (done, total) => "Paused after phase 3 of 7". */
   readonly pausedLabel?: (done: number, total: number) => string;
   /** the partials line on a completed_partial/failed/cancelled card, e.g. "partial (3/6 phases)". */
@@ -367,6 +372,11 @@ export function RunCard({
           </span>
         ) : null}
       </div>
+      {view.state === "provisioning" && labels.startingLabel ? (
+        <p data-run-starting className="ui-c2-m0 ui-c2-mb ui-d-fs ui-d-run">
+          {labels.startingLabel(view.done === 0 && view.spentCredits === 0)}
+        </p>
+      ) : null}
       {view.paused && labels.pausedLabel ? (
         <p
           data-paused-line

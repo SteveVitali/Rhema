@@ -162,10 +162,16 @@ const postureLbAddress = rhemaConfig.get("postureLbAddress");
 // R8COST.1 (ADR-140) — `rhema:workerRuntime` (cloud-run|both|gce): a preview soaks the VM worker
 // without touching the shared preview fact. `withPostureOverrides` refuses it on prod.
 const workerRuntimeOverride = rhemaConfig.get("workerRuntime") as WorkerRuntime | undefined;
+// R8COST.3 (ADR-142) — `rhema:runTaskPoolShape` (`prod`) + `rhema:gkeVersion`: a preview rehearses prod's
+// scale-to-zero sandbox pool on the GKE version prod will run. Refused on every stage but previews.
+const runTaskPoolShape = rhemaConfig.get("runTaskPoolShape") as "prod" | undefined;
+const gkeVersion = rhemaConfig.get("gkeVersion");
 const cfg = withPostureOverrides(stageCfg, {
   ...(postureDomains !== undefined ? { domains: postureDomains } : {}),
   extraRequiredSecrets,
   ...(workerRuntimeOverride !== undefined ? { workerRuntime: workerRuntimeOverride } : {}),
+  ...(runTaskPoolShape !== undefined ? { runTaskPoolShape } : {}),
+  ...(gkeVersion !== undefined ? { gkeVersion } : {}),
 });
 if (postureLbAddress !== undefined && cfg.kind === "prod") {
   throw new pulumi.RunError(
@@ -589,6 +595,8 @@ createMonitoring({
   ...(compute.services.worker ? { workerServiceName: compute.services.worker.name } : {}),
   // R8COST.1 (ADR-140) — the worker's log stream + dead-worker signal follow its runtime.
   workerRuntime: compute.workerRuntime,
+  // R8COST.3 (ADR-142) — only an autoscaled pool can fail to get a machine.
+  ...(cfg.runTaskCluster.autoscale ? { autoscaledCluster: compute.gke.name } : {}),
   ...(opsAlertWebhookUrl ? { opsAlertWebhookUrl } : {}),
   ...(opsAlertEmail ? { opsAlertEmail } : {}),
   ...(opsMobileChannelName ? { opsMobileChannelName } : {}),

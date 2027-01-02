@@ -213,6 +213,10 @@ runbook is exactly how `collabDatabaseUrl` drifted):
   the shared preview fact. Prod refuses it — prod's runtime is the `STAGES.prod.workerRuntime`
   stage fact, flipped `cloud-run` → `both` → `gce` one `up` at a time (runbook:
   `docs/ops/worker-vm.md`).
+- `rhema:runTaskPoolShape` (`prod`) and `rhema:gkeVersion` (a full GKE version) — R8COST.3 (ADR-142)
+  PREVIEW-only overrides (plain config): the preview's sandbox cluster takes prod's shape (one zone,
+  `e2-medium`, 40 GB, 0 to 1 nodes) on the GKE version prod will run. Set them before the first `up`.
+  Prod and dev refuse both (runbook: `docs/ops/run-task-pool.md`).
 - `rhema:nonprodStripeVersion` — R6POST.2's NON-PROD reference config under the RH-29 shape
   (PLAIN, a version number): `preview-stack.mjs stripe-pull` pins the newest ENABLED version of
   the shared SM `rhema-nonprod-stripe-secret` (a test-mode `sk_test` — never a prod key,

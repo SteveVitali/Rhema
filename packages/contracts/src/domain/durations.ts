@@ -18,6 +18,13 @@ export interface DurationBand {
  */
 export const PHASE_DURATION_PRIOR_MINUTES = 5 as const;
 
+/**
+ * R8COST.3 (ADR-142) — the longest start the product promises when the run's machine has to be created first
+ * (minutes). The run card's waiting line and the weekly from-zero SLO reading both use it. A start that finds
+ * a machine keeps the 45 s target.
+ */
+export const RUN_START_FROM_ZERO_MAX_MINUTES = 5 as const;
+
 /** The prior's uncertainty spread — ± a little under/over the mean (the same [0.8, 1.5] the run card
  *  has always used for its parametric band). */
 export const DURATION_PRIOR_LOW_FRACTION = 0.8 as const;

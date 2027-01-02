@@ -692,8 +692,9 @@ export async function startWorker(): Promise<void> {
   // pages the ops webhook. Unmeasured signals are logged once at startup, not per tick. `error` readings
   // are logged per tick too (R6LOW.1 — a permanently failing probe must not be invisible until Monday's
   // review). The sweep rides pg-boss `slo.probe`, not setInterval, so the tick is a visible job row.
+  const sloOptions = { poolScalesToZero: env.runPoolScalesToZero };
   const probeTick = () =>
-    probeSlos(systemExec)
+    probeSlos(systemExec, sloOptions)
       .then((readings) => {
         for (const r of readings) {
           if (r.status === "breach") {
@@ -717,7 +718,7 @@ export async function startWorker(): Promise<void> {
         }
       })
       .catch((err: unknown) => console.error("[worker] slo-probe failed:", errorLogValue(err)));
-  void probeSlos(systemExec).then((readings) => {
+  void probeSlos(systemExec, sloOptions).then((readings) => {
     for (const r of readings.filter((x) => x.status === "unmeasured")) {
       console.log(`[slo] unmeasured ${r.key}: ${r.unmeasuredReason ?? "no probe"}`);
     }
@@ -735,7 +736,7 @@ export async function startWorker(): Promise<void> {
   // not someone's memory. A pg-boss cron (Mon 07:12 UTC — off the :00/:30 cron edges) survives restarts;
   // the boot readout double-fires at most once per deploy and the log is append-only, so that's fine.
   const logWeeklyReadout = async (): Promise<void> => {
-    const readings = await sloWeeklyReview(systemExec);
+    const readings = await sloWeeklyReview(systemExec, sloOptions);
     const counts = { ok: 0, breach: 0, empty: 0, unmeasured: 0, error: 0 };
     for (const r of readings) {
       counts[r.status] += 1;

@@ -77,5 +77,9 @@ The following observations are the **2026-10-22** R6OPS.1 receipt:
 | `mirror_errors_10m`                                                                            | [Boundary or delivery validation failure](playbooks/boundary-violation.md) |
 | `orphaned_runs`                                                                                | [Orphaned runs](playbooks/orphan-storm.md)                                 |
 
+Two alerts read a log line, not a probe signal (R8COST.3, ADR-142). Both lead to
+[A Review did not start](run-task-pool.md#a-review-did-not-start): "run failed to start" (every stage) and
+"sandbox pool cannot get a machine" (only where the sandbox pool scales to zero).
+
 Store sensitive incident evidence privately. Build findings and public readouts must be sanitized
 under [SECURITY.md](../../SECURITY.md).

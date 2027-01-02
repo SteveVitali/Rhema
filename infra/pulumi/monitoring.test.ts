@@ -152,16 +152,16 @@ describe("R6OPS.2 ops-alert NotificationChannel (F-R6OPS.1-1)", () => {
   });
 
   it("is referenced by every AlertPolicy — route-5xx, per-signal SLO, burn-rate, uptime, absence", () => {
-    // Seven AlertPolicy construction sites exist: route-5xx + the SLO_ALERT_SIGNALS map + the
+    // Nine AlertPolicy construction sites exist: route-5xx + the SLO_ALERT_SIGNALS map + the
     // RH-20 burn-rate policy + the RH-22 uptime-failure policy + the RH-22 no-data/absence
     // policy + the R8COST.1 worker launch-failure tripwire + the prod-only commitment-change
-    // tripwire (GCP case 78354140). Every one must carry the derived `channels` binding verbatim.
-    expect(SRC.match(/new gcp\.monitoring\.AlertPolicy/g)).toHaveLength(7);
+    // tripwire (GCP case 78354140) + R8COST.3's run-start-failed and sandbox-no-machine. Every one must carry the derived `channels` binding verbatim.
+    expect(SRC.match(/new gcp\.monitoring\.AlertPolicy/g)).toHaveLength(9);
     expect(policyBlock).toContain("notificationChannels: channels");
     expect(sloPolicyBlock).toContain("notificationChannels: channels");
     // No policy site may bind an empty literal or a hand-rolled channel list.
     expect(SRC).not.toContain("notificationChannels: []");
-    expect(SRC.match(/notificationChannels: channels/g)).toHaveLength(7);
+    expect(SRC.match(/notificationChannels: channels/g)).toHaveLength(9);
   });
 });
 
@@ -325,6 +325,46 @@ describe("R8COST.1 follow-up — run-launch failure tripwire (D-R8COST.1-1)", ()
     expect(block).toContain('perSeriesAligner: "ALIGN_SUM"');
     expect(block).toContain("notificationChannels: channels");
     expect(block).toContain("dependsOn: [workerLaunchFailures]");
+  });
+});
+
+describe("R8COST.3 — a start that fails pages, a slow start does not (ADR-142)", () => {
+  const failed = SRC.slice(
+    SRC.indexOf("new gcp.monitoring.AlertPolicy(`rhema-${stack}-run-start-failed`"),
+    SRC.indexOf("if (args.autoscaledCluster) {"),
+  );
+  const noMachine = SRC.slice(SRC.indexOf("if (args.autoscaledCluster) {"), SRC.indexOf('if (stack === "prod") {'));
+
+  it("pages on the one line the stranded sweep logs for a run that never started, on every stack", () => {
+    expect(failed).toContain('conditionMatchedLog: { filter: workerLines("provisioning_failed") }');
+    // the needle is the sweep's own outcome kind, logged by the worker's reap cron
+    const repo = (rel: string) => readFileSync(fileURLToPath(new URL(`../../${rel}`, import.meta.url)), "utf8");
+    expect(repo("packages/orchestrator/src/stranded-sweep.ts")).toContain('kind: "provisioning_failed"');
+    expect(repo("apps/worker/src/main.ts")).toContain('console.log("[worker] stranded-sweep:", JSON.stringify(s))');
+  });
+
+  it("pages when the autoscaler reports an error, and never on its ordinary decisions", () => {
+    expect(noMachine).toContain('resource.type="k8s_cluster"');
+    expect(noMachine).toContain('logName:"container.googleapis.com%2Fcluster-autoscaler-visibility"');
+    const source = noMachine.match(/messageId=~"(.+?)"'/)?.[1] ?? "";
+    const re = new RegExp(source.replace(/\\\\/g, "\\"));
+    for (const id of [
+      "scale.up.error.out.of.resources",
+      "scale.up.error.quota.exceeded",
+      "scale.up.error.waiting.for.instances.timeout",
+      "scale.up.error.ip.space.exhausted",
+    ]) expect(re.test(id), id).toBe(true);
+    for (const id of [
+      "scale.down.error.failed.to.evict.pods",
+      "no.scale.up.in.backoff",
+      "no.scale.up.mig.failing.predicate",
+      "no.scale.down.node.pod.not.safe.to.evict.annotation",
+    ]) expect(re.test(id), id).toBe(false);
+  });
+
+  it("exists only where the pool autoscales, on that stack's own cluster", () => {
+    expect(INDEX_SRC).toContain("...(cfg.runTaskCluster.autoscale ? { autoscaledCluster: compute.gke.name } : {})");
+    expect(noMachine).toContain("resource.labels.cluster_name=\"${cluster}\"");
   });
 });
 

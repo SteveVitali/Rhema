@@ -35,7 +35,7 @@ import type { EditorDocDto } from "@rhema/api-client";
 import { shortcutFor } from "@rhema/ide";
 import { COPY } from "./copy.js";
 import { DemoDocMarkers, DemoLedgerDecisions } from "./demo-markers.js";
-import type { ReadOnlyReason } from "@rhema/contracts";
+import { RUN_START_FROM_ZERO_MAX_MINUTES, type ReadOnlyReason } from "@rhema/contracts";
 import type { PageData } from "./page-data.js";
 
 /** pages.tsx `fmt` verbatim — `{key}` placeholders in a copy template. */
@@ -69,6 +69,7 @@ export const pageLabels: PageEditorLabels = {
   frozenBanner: (n) => fmt(E.frozenBannerFmt, { n }),
   writerLockText: (workflow) => fmt(E.writerLockFmt, { workflow }),
   readerLockText: (workflow) => fmt(E.readerLockFmt, { workflow }),
+  startingLockText: `${fmt(COPY.steer.startingFmt, { n: RUN_START_FROM_ZERO_MAX_MINUTES })} ${E.startingLock}`,
   cancelRun: E.cancelRun,
   findingsHeading: E.findingsHeading,
   wholePiece: E.wholePiece,

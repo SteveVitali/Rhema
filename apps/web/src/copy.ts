@@ -792,6 +792,8 @@ export const COPY = {
     writerLockFmt: "A {workflow} run is writing this draft — editing is locked until it finishes.",
     readerLockFmt:
       "A {workflow} run is reading the frozen draft — editing is locked until it finishes.",
+    // R8COST.3 — follows `steer.startingFmt` while the run waits for its machine.
+    startingLock: "Editing is locked until the run finishes.",
     cancelRun: "Cancel run to edit",
     sync: {
       // §5.10's verbatim vocabulary (lowercase, as the status-bar mock renders) — `offline`
@@ -1795,6 +1797,8 @@ export const COPY = {
     liveFeed: "Live feed",
     queueFmt: "{n} in line — starts when the run ahead finishes",
     estimateLineFmt: "{actual} cr spent · est. {est}",
+    startingFmt: "Getting a machine ready. This can take up to {n} minutes.",
+    startingUncharged: "Nothing has been charged yet.",
     pausedFmt: "Paused after phase {done} of {total}",
     partialFmt: "Finished in part — {done} of {total} phases done; the work so far is kept",
     waitingGateFmt: "Waiting on you — {kind}",

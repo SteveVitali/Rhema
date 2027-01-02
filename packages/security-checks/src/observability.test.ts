@@ -27,7 +27,7 @@ describe("the §13.5 SLO wiring — registry → sweep → metric → policies �
   });
 
   it("the worker registers the 5-minute slo.probe sweep and logs [slo] violation lines", () => {
-    expect(worker).toContain("probeSlos(systemExec)");
+    expect(worker).toContain("probeSlos(systemExec, sloOptions)");
     // R6LOW.1 (N-A6 #4) — the 5-minute sweep rides a pg-boss `slo.probe` cron (queue created, consumer
     // bound, `*/5` schedule) so each tick is a visible job row — never an in-process setInterval.
     expect(worker).toContain('"slo.probe", // P1.22');

@@ -276,6 +276,33 @@ export interface CloudRunPosture {
  */
 export type WorkerRuntime = "cloud-run" | "both" | "gce";
 
+/**
+ * The sandbox cluster's shape. Prod's values are one object so a preview can take them whole
+ * (`rhema:runTaskPoolShape: prod`, R8COST.3) instead of copying them.
+ */
+export interface RunTaskClusterFacts {
+  /** One zone (`<region>-a`) or the whole region with nodes pinned to two zones. */
+  readonly zonal: boolean;
+  readonly machineType: string;
+  /**
+   * R8COST.1 — the pool's boot-disk size (GiB). Undefined ⇒ GKE's 100 GiB default (dev/previews
+   * unchanged). Prod measured 16 GiB used of 100 (rootfs incl. a 10 GiB image fs, kubelet stats
+   * summary 2026-12-03); 40 GiB keeps >2× headroom for image pulls and cuts ≈ $4.8/mo of
+   * pd-balanced capacity. The pool must keep its NAME (an in-place update): the AppArmor-loader
+   * and image-prepull DaemonSets (`infra/k8s`) and the worker's `SANDBOX_NODE_POOL` select nodes
+   * by pool name, so a REPLACE (a new autonamed pool) would strand run pods on a node without the
+   * `rhema-run-task` profile. A preview showing `+-` on the node pool aborts the apply.
+   */
+  readonly diskSizeGb?: number;
+  /**
+   * R8COST.3 (ADR-142) — let GKE size the pool. Undefined ⇒ one node, always. Set ⇒ Pulumi owns
+   * only the limits and never the node count. The limits are PER ZONE, so this needs `zonal`.
+   * `minNodes: 0` alone does not empty the cluster's only pool: that also takes GKE 1.37 and a
+   * cluster setting Pulumi does not manage (`docs/ops/run-task-pool.md`).
+   */
+  readonly autoscale?: { readonly minNodes: number; readonly maxNodes: number };
+}
+
 /** R8COST.1 — the VM worker's shape (read only when `workerRuntime` is `"both"` or `"gce"`). */
 export interface WorkerVmPosture {
   /**
@@ -372,17 +399,13 @@ export interface StageConfig {
    * is set (prod).
    */
   readonly budgetUsdPerMonth?: number;
+  /** The sandbox GKE cluster + node pool the run-task Jobs land on (see `RunTaskClusterFacts`). */
+  readonly runTaskCluster: RunTaskClusterFacts;
   /**
-   * R8COST.1 — the run-task GKE node pool's boot-disk size (GiB). Undefined ⇒ GKE's 100 GiB
-   * default (dev/previews unchanged). Prod measured 16 GiB used of 100 (rootfs incl. a 10 GiB
-   * image fs, kubelet stats summary 2026-12-03); 40 GiB keeps >2× headroom for image pulls and
-   * cuts ≈ $4.8/mo of pd-balanced capacity. The pool must keep its NAME (an in-place update):
-   * the AppArmor-loader and image-prepull DaemonSets (`infra/k8s`) and the worker's
-   * `SANDBOX_NODE_POOL` select nodes by pool name, so a REPLACE (a new autonamed pool) would
-   * strand run pods on a node without the `rhema-run-task` profile. A preview showing `+-` on
-   * the node pool aborts the apply.
+   * R8COST.3 — the GKE version a preview pins (`rhema:gkeVersion`). Never a stage fact: dev and prod
+   * follow their release channel, and prod's 1.37 upgrade is a manual step (`docs/ops/run-task-pool.md`).
    */
-  readonly runTaskNodeDiskSizeGb?: number;
+  readonly gkeVersion?: string;
   /** R8COST.1 (ADR-140) — where the always-on worker runs (see `WorkerRuntime`). */
   readonly workerRuntime: WorkerRuntime;
   /** R8COST.1 (ADR-140) — the VM worker's machine shape. */
@@ -547,6 +570,7 @@ export const STAGES: Record<StageKind, StageConfig> = {
     cloudRun: cloudRunPosture({ max: 2, workerMax: 1, convertMin: 0, convertMax: 2 }),
     workerRuntime: "cloud-run",
     workerVm: WORKER_VM,
+    runTaskCluster: { zonal: false, machineType: "e2-standard-2" },
     egressProxyTargetSize: 1, // non-prod keeps the single-VM proxy floor (GD-HA.R6 is prod-only)
     // R6INF.2 (ADR-122): non-prod goes straight to the ILB posture — its `proxyBaseUrl`
     // self-wires to the VIP, so no consumer ever dials the dropped NIC pin.
@@ -584,6 +608,7 @@ export const STAGES: Record<StageKind, StageConfig> = {
     // stack with `rhema:workerRuntime` (the ADR-140 soak), never by editing this fact.
     workerRuntime: "cloud-run",
     workerVm: WORKER_VM,
+    runTaskCluster: { zonal: false, machineType: "e2-standard-2" },
     egressProxyTargetSize: 1, // non-prod keeps the single-VM proxy floor (GD-HA.R6 is prod-only)
     // R6INF.2 (ADR-122): same as dev — straight to the ILB posture (self-wire → VIP).
     egressProxyFrontend: "ilb",
@@ -632,8 +657,15 @@ export const STAGES: Record<StageKind, StageConfig> = {
     billingAccountId: "018CB8-639CF9-C243C7",
     // R8COST.1 — the alert tracks the ≈ $150/mo billed run-rate, not the retired $50 target.
     budgetUsdPerMonth: 165,
-    // R8COST.1 — 100 → 40 GiB boot disk (16 GiB used); in-place node-pool update only.
-    runTaskNodeDiskSizeGb: 40,
+    // e2-medium (2 shared vCPU / 4 GiB) is the cheapest machine that still schedules the baseline run
+    // pod. R8COST.1 — 100 → 40 GiB boot disk (16 GiB used). R8COST.3 (ADR-142) — at most one node, and
+    // none while no Review has run for three hours. In-place node-pool updates only.
+    runTaskCluster: {
+      zonal: true,
+      machineType: "e2-medium",
+      diskSizeGb: 40,
+      autoscale: { minNodes: 0, maxNodes: 1 },
+    },
     // COST.1 (H9 ruling-(a), class A "all scale-to-zero floors") — prod's request-billed
     // services scale to ZERO: api/web/collab/export/fetcher join dev/preview in the cold
     // floor (−$48.60/mo vs the 5×min=1 warm floor). The worker stays min=1 instance-billed
@@ -710,6 +742,13 @@ export interface PostureOverrides {
    * runtime is the test-pinned stage fact.
    */
   readonly workerRuntime?: WorkerRuntime;
+  /**
+   * R8COST.3 (ADR-142) — `prod` gives a preview prod's sandbox cluster shape (`rhema:runTaskPoolShape`):
+   * zone, machine, disk and autoscaling, read from `STAGES.prod` so the two cannot drift. Previews only.
+   */
+  readonly runTaskPoolShape?: "prod";
+  /** R8COST.3 — pin a preview's control plane and nodes to one GKE version (`rhema:gkeVersion`). Previews only. */
+  readonly gkeVersion?: string;
 }
 
 const WORKER_RUNTIMES: readonly WorkerRuntime[] = ["cloud-run", "both", "gce"];
@@ -727,6 +766,15 @@ export function withPostureOverrides(cfg: StageConfig, o: PostureOverrides): Sta
   if (o.workerRuntime !== undefined && !WORKER_RUNTIMES.includes(o.workerRuntime)) {
     throw new Error(`workerRuntime must be one of ${WORKER_RUNTIMES.join("|")}: ${JSON.stringify(o.workerRuntime)}`);
   }
+  if (cfg.kind !== "preview" && (o.runTaskPoolShape !== undefined || o.gkeVersion !== undefined)) {
+    throw new Error(`runTaskPoolShape and gkeVersion are preview-only overrides — refused on ${cfg.kind}`);
+  }
+  if (o.runTaskPoolShape !== undefined && o.runTaskPoolShape !== "prod") {
+    throw new Error(`runTaskPoolShape must be "prod": ${JSON.stringify(o.runTaskPoolShape)}`);
+  }
+  if (o.gkeVersion !== undefined && !/^\d+\.\d+\.\d+-gke\.\d+$/.test(o.gkeVersion)) {
+    throw new Error(`gkeVersion must be a full GKE version like 1.37.3-gke.1303000: ${JSON.stringify(o.gkeVersion)}`);
+  }
   const unknown = extra.filter((id) => !(ALL_SECRET_IDS as readonly string[]).includes(id));
   if (unknown.length > 0) {
     throw new Error(`extraRequiredSecrets names unknown secret ids: ${unknown.join(", ")}`);
@@ -742,6 +790,8 @@ export function withPostureOverrides(cfg: StageConfig, o: PostureOverrides): Sta
     ...cfg,
     ...(o.domains !== undefined ? { domains: o.domains } : {}),
     ...(o.workerRuntime !== undefined ? { workerRuntime: o.workerRuntime } : {}),
+    ...(o.runTaskPoolShape !== undefined ? { runTaskCluster: STAGES.prod.runTaskCluster } : {}),
+    ...(o.gkeVersion !== undefined ? { gkeVersion: o.gkeVersion } : {}),
     requiredSecrets: [
       ...cfg.requiredSecrets,
       ...extra.filter((id) => !cfg.requiredSecrets.includes(id)),

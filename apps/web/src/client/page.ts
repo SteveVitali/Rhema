@@ -36,7 +36,7 @@ interface PageDocResponse {
   draftId?: string;
   draftN?: number;
   state?: string;
-  lock?: { runId: string; kind: "writer" | "reader"; workflow: string } | null;
+  lock?: { runId: string; kind: "writer" | "reader"; workflow: string; starting?: true } | null;
   findings?: { findingId: string; severity: string; anchor: unknown; lost: boolean }[];
   provenance?: Record<string, unknown> | null;
   venueCap?: string | null;
@@ -78,11 +78,11 @@ function setPill(ev: CollabSyncEvent): void {
   pill.dataset["syncState"] = state;
 }
 
-function setLockBanner(lock: { kind: "writer" | "reader"; workflow: string } | null): void {
+function setLockBanner(lock: { kind: "writer" | "reader"; workflow: string; starting?: true } | null): void {
   if (!lockBanner) return;
   lockBanner.style.display = lock == null ? "none" : "flex";
   const template =
-    lock == null ? "" : (lockBanner.dataset[lock.kind === "writer" ? "writerText" : "readerText"] ?? "");
+    lock == null ? "" : (lockBanner.dataset[lock.starting ? "startingText" : lock.kind === "writer" ? "writerText" : "readerText"] ?? "");
   if (lockBannerText) lockBannerText.textContent = template.replace("{workflow}", lock?.workflow ?? "");
 }
 

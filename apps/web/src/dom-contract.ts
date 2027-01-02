@@ -825,6 +825,7 @@ export const DOM_CONTRACT: Record<DomContractSurface, readonly DomContractEntry[
     a("data-phase", "conditional", "ui/run-card.tsx + ide feed patch"),
     a("data-phase-status", "conditional", "ui/run-card + run-report + feed patch"),
     a("data-waiting-gate", "conditional", "ui/run-card.tsx"),
+    a("data-run-starting", "conditional", "ui/run-card.tsx", "R8COST.3 — waiting for a machine"),
     a("data-provisional", "conditional", "ui/run-card + findings", "cost-provisional flag"),
     a("data-decision", "conditional", "ui/gate-card + decisions + run-card"),
     a("data-run-report", "conditional", "ui/run-card + run-report", "report link/root"),
@@ -1667,6 +1668,7 @@ export const DOM_CONTRACT: Record<DomContractSurface, readonly DomContractEntry[
     // gates moved to the Inbox/Timeline, the entries to the empty-Page affordance row.
     a("data-writer-text", "conditional", "ui/page-editor banner"),
     a("data-reader-text", "conditional", "ui/page-editor banner"),
+    a("data-starting-text", "conditional", "ui/page-strip lock banner (R8COST.3: the run waits for its machine)"),
     a("data-lost", "conditional", "ui/page-editor + spa/page-mount rail"),
     a("data-lost-note-text", "conditional", "ui/page-editor rail"),
     a("data-proposal-accept", "conditional", "ui/page-editor + client/page"),
