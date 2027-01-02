@@ -1,0 +1,80 @@
+# Free journeys suite on prod: run 53226993042, paid=false, expect-sha e1e0b084, 2027-01-02T01:04:49Z to 01:22:34Z
+# From the run log: "provenance match · spend $0 ≤ $5"
+PASS  N1         [ONB.1]
+PASS  N2         [JOURNEY.1]
+PASS  N2.invite  [SEC.2]
+PASS  N3         [ONB.1]
+PASS  N4         [EST.1]
+skip  T9         [STB.5a] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  N5         [ACT.1] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  N6         [RES.1] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+PASS  N7         [HOT.1]
+PASS  N8         [EDIT.1]
+PASS  N9         [BILL.3]
+PASS  N10        [UX.1]
+skip  N11        [CITE.1] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+PASS  R1         [HOT.1]
+skip  R4         [RUN.1] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+PASS  R5         [JOURNEY.1]
+skip  R6         [RPT.1] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+PASS  R6F        [SPA.22]
+PASS  R7         [RUN.1]
+PASS  R8.showcase [UX.1]
+PASS  R8.prefs   [UX.1]
+PASS  R8.inbox   [UX.1]
+skip  R9         [DEF.4] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+PASS  R10        [NAVC.4]
+PASS  R10.keepalive [NAVC.4]
+skip  T10        [STB.5a] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  T11        [STB.5a] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  T12        [STB.5a] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  T13        [STB.5a] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+PASS  T12F       [SPA.21]
+PASS  T13F       [SPA.21]
+skip  T14        [STB.5a] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  T15        [STB.5a] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  T16        [STB.5a] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+PASS  T17        [SPA.25]
+PASS  P1.public  [UX.2]
+PASS  P1.project [UX.2]
+PASS  P1.pill    [UX.2]
+PASS  P1.runsheet [UX.2]
+PASS  P1.outline [UX.2]
+PASS  P1.figures [UX.2]
+PASS  P1.dossier [UX.2]
+PASS  P1.app-new [UX.2]
+PASS  C1         [ACT.1]
+PASS  X1.voices  [SEC.1]
+PASS  X1.usage   [SEC.1]
+PASS  X1.home    [SEC.1]
+PASS  X1.inbox   [SEC.1]
+PASS  X1.detail  [SEC.1]
+PASS  T1         [STB.5a]
+PASS  T2.badge   [STB.5a]
+PASS  T2.matrix  [STB.5a]
+PASS  T3         [STB.5a]
+PASS  T4         [STB.5a]
+PASS  T5         [STB.5a]
+PASS  T6         [STB.5a]
+PASS  T7         [STB.5a]
+PASS  T8         [STB.5a]
+skip  B16        [STB.5b] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  B17        [STB.5b] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  B18A       [STB.5b] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  B18B       [STB.5b] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  B19A       [STB.5b] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  B19B       [STB.5b] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+skip  B19C       [STB.5b] paid step — nightly runs exclude it (the weekly --paid leg carries it)
+PASS  D1.hub     [R7DEM.5b]
+PASS  D2.tour    [R7DEM.6a]
+PASS  D3.readonly [R7DEM.5]
+PASS  P1.demo    [R7DEM.4b]
+PASS  R11.demo   [R7DEM.4b]
+PASS  U1.shell   [R7SHELL.1a]
+PASS  U2.noreload [R7RELOAD.1]
+PASS  U3.occlusion [R7PANE.1]
+PASS  U4.controls [R7KIT.3e]
+PASS  U5.write   [R7WRITE.1b]
+PASS  U6.chat    [R7TALK.1a]
+PASS  U7.import  [R7HOME.2a]
+PASS  R8.showcase.spa [R7RO.1]

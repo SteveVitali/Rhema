@@ -1,0 +1,7 @@
+# ws versions found under node_modules in the collab image layers (read through the registry API)
+# Before: sha256:b473684ddb087a88f873766e666d272a32c2dd9f17328ffedd0b6033e649cb96
+node 22.23.5
+ws 8.23.1
+# After: sha256:1b0c9cb5c671536382ca970761295c46728285dc134e0765ad95c541ba9a9cb2
+node 22.24.0
+ws 8.23.4

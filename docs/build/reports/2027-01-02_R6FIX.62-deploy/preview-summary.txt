@@ -1,0 +1,8 @@
+# pulumi preview --stack prod, final preview before the apply (2027-01-02T01:02Z)
+# Trimmed: stack outputs, addresses and console links removed.
+Previewing update (prod)
+ ~  gcp:artifactregistry:Repository rhema-prod-images update [diff: ~cleanupPolicies]
+ ~  gcp:cloudrunv2:Service rhema-prod-collab update [diff: ~template]
+Resources:
+    ~ 2 to update
+    204 unchanged

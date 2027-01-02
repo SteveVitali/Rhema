@@ -1,0 +1,5 @@
+# pulumi preview --stack prod, after the apply (2027-01-02T01:04Z)
+# Trimmed: stack outputs, addresses and console links removed.
+Previewing update (prod)
+Resources:
+    206 unchanged
